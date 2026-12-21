@@ -38,8 +38,9 @@ Hệ thống gồm **4 thành phần chính** dùng chung bộ tiền xử lý, 
 | [archive/distributed_training_starter/DDP_BENCHMARK.log](archive/distributed_training_starter/DDP_BENCHMARK.log) | Nhật ký benchmark trên split CSV chính thức (`official_seed42`: `r1_a0.25`, `r2_a0.25`, `r2_a0.5`, `r2_a0.75`). |
 | [archive/distributed_training_starter/command.md](archive/distributed_training_starter/command.md) | Sổ tay thao tác SSH, cài môi trường không cần `sudo`, đồng bộ `rsync`/`scp` và chạy DDP / bộ so sánh trên 2 node. |
 | [archive/distributed_training_starter/web.md](archive/distributed_training_starter/web.md) | Hướng dẫn từng bước chạy Web Dashboard realtime (Node 0 API/Model, Node 1 Monitor CSV, Laptop SSH tunnel & trình duyệt). |
-| [docs/REPORT_CLOUD_NATIVE_EXTENSION.tex](docs/REPORT_CLOUD_NATIVE_EXTENSION.tex) | Chương mở rộng báo cáo LaTeX (DDP 3-seed 1–4 vCPU, Cloud-Native/MQTT/Load Test 100–500u, Test Web Demo, Capacity Planning 1.000–5.000 users & danh sách thay 4 `[TODO]`). |
-| [docs/PRESENTATION_OUTLINE.md](docs/PRESENTATION_OUTLINE.md) | Dàn ý 14 slide thuyết trình, kịch bản Live Demo 4 bước và 10 câu hỏi phản biện dựa trên số liệu thực đo. |
+| [docs/REPORT_CLOUD_NATIVE_EXTENSION.tex](docs/REPORT_CLOUD_NATIVE_EXTENSION.tex) | Chương mở rộng báo cáo LaTeX (DDP 3-seed 1–4 vCPU, Cloud-Native/MQTT/Load Test 100–500u, Test Web Demo, Capacity Planning 1.000–5.000 users & danh sách thay 4 `[TODO]`; bản PDF: [REPORT_CLOUD_NATIVE_EXTENSION_standalone.pdf](docs/REPORT_CLOUD_NATIVE_EXTENSION_standalone.pdf)). |
+| [docs/slides/slides_final_cloud_native.pdf](docs/slides/slides_final_cloud_native.pdf) | Bộ slide thuyết trình chính thức (18 slide chính + 6 phụ lục `B1–B6`, kèm 3 ảnh chụp chạy thật trên cụm 2 node và biểu đồ 300 DPI; nguồn: [slides_final_cloud_native.tex](docs/slides/slides_final_cloud_native.tex)). |
+| [docs/SPEAKER_NOTES.md](docs/SPEAKER_NOTES.md) | Kịch bản lời thoại thuyết trình (13–14 phút + Live Demo 3 bước) và 5 câu hỏi phản biện mẫu kèm số liệu thực đo. |
 
 ---
 

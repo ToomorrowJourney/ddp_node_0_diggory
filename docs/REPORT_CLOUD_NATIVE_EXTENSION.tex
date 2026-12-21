@@ -66,9 +66,11 @@
 %
 % [TODO 4] Trang 45 — Phụ lục A.3 (Cấu trúc file nộp), mục "Slide thuyết trình / video demo":
 %   Thay "[TODO: link]" bằng:
-%       Dàn ý thuyết trình chi tiết lưu tại
-%       \url{https://github.com/ToomorrowJourney/ddp_node_0_diggory/blob/main/docs/PRESENTATION_OUTLINE.md}
-%       (nhóm điền thêm liên kết Google Slides / Canva và video demo cuối cùng trước khi nộp).
+%       Bộ slide thuyết trình chính thức (18 slide chính + 6 phụ lục) tại
+%       \url{https://github.com/ToomorrowJourney/ddp_node_0_diggory/blob/main/docs/slides/slides_final_cloud_native.pdf}
+%       và kịch bản lời thoại tại
+%       \url{https://github.com/ToomorrowJourney/ddp_node_0_diggory/blob/main/docs/SPEAKER_NOTES.md}
+%       (nhóm điền thêm liên kết video demo cuối cùng nếu nộp riêng).
 %
 %   --- Bổ sung cây thư mục cập nhật cho Phụ lục A.1 ---
 %   Trong Mã nguồn A.1 (tr. 44), bổ sung nhánh \texttt{deploy/} và \texttt{docs/}:
@@ -84,8 +86,12 @@
 %   |   |-- plot_results.py                       # Ve bieu do Load Test & DDP 3-seed
 %   |   `-- loadtest_results/loadtest_single_vs_cluster.png
 %   |-- docs/
-%   |   |-- REPORT_CLOUD_NATIVE_EXTENSION.tex     # Noi dung mo rong bao cao LaTeX
-%   |   `-- PRESENTATION_OUTLINE.md               # Dan y 14 slide va bo cau hoi phan bien
+%   |   |-- REPORT_CLOUD_NATIVE_EXTENSION.tex             # Noi dung mo rong bao cao LaTeX
+%   |   |-- REPORT_CLOUD_NATIVE_EXTENSION_standalone.pdf  # Ban PDF doc lap phan mo rong bao cao
+%   |   |-- SPEAKER_NOTES.md                              # Kich ban loi thoai 13-14 phut & 5 cau phan bien
+%   |   `-- slides/
+%   |       |-- slides_final_cloud_native.{tex,pdf}       # Bo slide thuyet trinh chinh thuc (18 + 6 phu luc)
+%   |       `-- figures/                                  # 9 hinh anh (logo, 3 live screenshots, bieu do 300 DPI)
 %   `-- archive/distributed_training_starter/
 %       |-- eval_checkpoint.py                    # Cham test 1 lan cho checkpoint Web Demo
 %       |-- mqtt_bridge.py                        # Cau noi Mosquitto -> Nginx Ingest API
