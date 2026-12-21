@@ -1,5 +1,7 @@
 # HƯỚNG DẪN HUẤN LUYỆN PHÂN TÁN (PYTORCH DDP) — TRÊN 1 MÁY & ĐA MÁY
 
+Với baseline UNSW-NB15 10 lớp, xem [kỹ thuật và lệnh huấn luyện DDP](DDP_TRAINING.md).
+
 Hệ thống huấn luyện phân tán sử dụng **PyTorch DDP (`DistributedDataParallel`)** và trình khởi chạy chuẩn **`torchrun`**. 
 
 Mỗi worker là một tiến trình (process) độc lập chạy song song, nạp một phần dữ liệu không trùng lặp thông qua `DistributedSampler`, và **đồng bộ gradient (All-Reduce)** sau mỗi mini-batch.

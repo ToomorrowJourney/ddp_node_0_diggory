@@ -7,14 +7,16 @@ import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel
 
 
-def setup_distributed():
+def setup_distributed(device_type="auto"):
     """Initialize DDP when launched with torchrun; otherwise run single-process."""
     world_size = int(os.environ.get("WORLD_SIZE", "1"))
     rank = int(os.environ.get("RANK", "0"))
     local_rank = int(os.environ.get("LOCAL_RANK", "0"))
     distributed = world_size > 1
 
-    if torch.cuda.is_available():
+    if device_type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA was requested but is unavailable.")
+    if device_type != "cpu" and torch.cuda.is_available():
         if distributed:
             torch.cuda.set_device(local_rank)
             device = torch.device("cuda", local_rank)
@@ -25,14 +27,6 @@ def setup_distributed():
 
     if distributed and not dist.is_initialized():
         backend = "nccl" if device.type == "cuda" else "gloo"
-        # On macOS or Linux when using Gloo, force IPv4 interface to avoid IPv6 resolution hangs
-        if backend == "gloo" and "GLOO_SOCKET_IFNAME" not in os.environ:
-            master_addr = os.environ.get("MASTER_ADDR", "127.0.0.1")
-            if master_addr in ("127.0.0.1", "localhost", ""):
-                os.environ["GLOO_SOCKET_IFNAME"] = "lo0"
-            else:
-                os.environ["GLOO_SOCKET_IFNAME"] = "en0"
-
         dist.init_process_group(
             backend=backend,
             init_method="env://",

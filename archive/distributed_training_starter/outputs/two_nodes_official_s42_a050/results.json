@@ -1,0 +1,481 @@
+{
+  "config": {
+    "data": "/tmp/unsw-ddp-official/data.npz",
+    "output": "archive/distributed_training_starter/outputs/two_nodes_official_s42_a050",
+    "seed": 42,
+    "epochs": 8,
+    "global_batch_size": 256,
+    "eval_batch_size": 4096,
+    "alpha": 0.5,
+    "device": "cpu",
+    "test": true,
+    "allow_other_split": true
+  },
+  "baseline_split": false,
+  "test_ids_sha": "0c09a92e3a3b31ef",
+  "world_size": 2,
+  "device": "cpu",
+  "torch_version": "2.15.0+cpu",
+  "best_epoch": 7,
+  "validation": {
+    "accuracy": 0.7875841222767195,
+    "macro_f1": 0.5849816861631753,
+    "rare_macro_f1": 0.3273324174191494,
+    "per_class": {
+      "Normal": {
+        "train_support": 44800,
+        "support": 11200,
+        "precision": 0.9923738969386643,
+        "recall": 0.8133035714285715,
+        "f1": 0.8939594680798861,
+        "false_negatives": 2091,
+        "false_positives": 70,
+        "most_common_wrong_prediction": "Fuzzers"
+      },
+      "Analysis": {
+        "train_support": 1600,
+        "support": 400,
+        "precision": 0.2647754137115839,
+        "recall": 0.28,
+        "f1": 0.27217496962332927,
+        "false_negatives": 288,
+        "false_positives": 311,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Backdoor": {
+        "train_support": 1397,
+        "support": 349,
+        "precision": 0.6666666666666666,
+        "recall": 0.09169054441260745,
+        "f1": 0.16120906801007556,
+        "false_negatives": 317,
+        "false_positives": 16,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "DoS": {
+        "train_support": 9811,
+        "support": 2453,
+        "precision": 0.3411873840445269,
+        "recall": 0.7496942519364044,
+        "f1": 0.4689532066811169,
+        "false_negatives": 614,
+        "false_positives": 3551,
+        "most_common_wrong_prediction": "Exploits"
+      },
+      "Exploits": {
+        "train_support": 26714,
+        "support": 6679,
+        "precision": 0.8006763897696048,
+        "recall": 0.567150771073514,
+        "f1": 0.6639789658194566,
+        "false_negatives": 2891,
+        "false_positives": 943,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Fuzzers": {
+        "train_support": 14548,
+        "support": 3636,
+        "precision": 0.5934701492537313,
+        "recall": 0.8748624862486248,
+        "f1": 0.7072032014228546,
+        "false_negatives": 455,
+        "false_positives": 2179,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Generic": {
+        "train_support": 32000,
+        "support": 8000,
+        "precision": 0.9996164173379364,
+        "recall": 0.97725,
+        "f1": 0.9883066809936161,
+        "false_negatives": 182,
+        "false_positives": 3,
+        "most_common_wrong_prediction": "Exploits"
+      },
+      "Reconnaissance": {
+        "train_support": 8393,
+        "support": 2098,
+        "precision": 0.918646080760095,
+        "recall": 0.7373689227836034,
+        "f1": 0.8180856689582232,
+        "false_negatives": 551,
+        "false_positives": 137,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Shellcode": {
+        "train_support": 906,
+        "support": 227,
+        "precision": 0.515850144092219,
+        "recall": 0.788546255506608,
+        "f1": 0.6236933797909407,
+        "false_negatives": 48,
+        "false_positives": 168,
+        "most_common_wrong_prediction": "Fuzzers"
+      },
+      "Worms": {
+        "train_support": 104,
+        "support": 26,
+        "precision": 0.16470588235294117,
+        "recall": 0.5384615384615384,
+        "f1": 0.25225225225225223,
+        "false_negatives": 12,
+        "false_positives": 71,
+        "most_common_wrong_prediction": "Exploits"
+      }
+    },
+    "confusion_matrix": [
+      [
+        9109,
+        177,
+        0,
+        2,
+        67,
+        1820,
+        0,
+        9,
+        15,
+        1
+      ],
+      [
+        0,
+        112,
+        0,
+        275,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        32,
+        259,
+        47,
+        2,
+        0,
+        3,
+        3,
+        2
+      ],
+      [
+        3,
+        30,
+        3,
+        1839,
+        485,
+        53,
+        0,
+        9,
+        31,
+        0
+      ],
+      [
+        16,
+        92,
+        12,
+        2349,
+        3788,
+        204,
+        3,
+        87,
+        66,
+        62
+      ],
+      [
+        48,
+        8,
+        1,
+        272,
+        59,
+        3181,
+        0,
+        14,
+        51,
+        2
+      ],
+      [
+        2,
+        1,
+        0,
+        65,
+        75,
+        34,
+        7818,
+        3,
+        1,
+        1
+      ],
+      [
+        0,
+        3,
+        0,
+        329,
+        189,
+        27,
+        0,
+        1547,
+        0,
+        3
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        35,
+        0,
+        12,
+        179,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        7,
+        4,
+        0,
+        0,
+        1,
+        14
+      ]
+    ]
+  },
+  "setup_seconds": 1.2778087289771065,
+  "training_wall_seconds": 24.85827123001218,
+  "test": {
+    "accuracy": 0.6967035903415439,
+    "macro_f1": 0.4796103971028366,
+    "rare_macro_f1": 0.1805721522286936,
+    "per_class": {
+      "Normal": {
+        "train_support": 44800,
+        "support": 37000,
+        "precision": 0.9971654551273259,
+        "recall": 0.5894864864864865,
+        "f1": 0.7409508603264654,
+        "false_negatives": 15189,
+        "false_positives": 62,
+        "most_common_wrong_prediction": "Fuzzers"
+      },
+      "Analysis": {
+        "train_support": 1600,
+        "support": 677,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "false_negatives": 677,
+        "false_positives": 2305,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Backdoor": {
+        "train_support": 1397,
+        "support": 583,
+        "precision": 0.2376237623762376,
+        "recall": 0.0411663807890223,
+        "f1": 0.07017543859649122,
+        "false_negatives": 559,
+        "false_positives": 77,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "DoS": {
+        "train_support": 9811,
+        "support": 4089,
+        "precision": 0.32550136466120805,
+        "recall": 0.6708241623868917,
+        "f1": 0.43831895174177055,
+        "false_negatives": 1346,
+        "false_positives": 5684,
+        "most_common_wrong_prediction": "Exploits"
+      },
+      "Exploits": {
+        "train_support": 26714,
+        "support": 11132,
+        "precision": 0.7502375171540167,
+        "recall": 0.6384297520661157,
+        "f1": 0.6898325649114293,
+        "false_negatives": 4025,
+        "false_positives": 2366,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Fuzzers": {
+        "train_support": 14548,
+        "support": 6062,
+        "precision": 0.25011350737797955,
+        "recall": 0.7269877928076542,
+        "f1": 0.3721814035976691,
+        "false_negatives": 1655,
+        "false_positives": 13213,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Generic": {
+        "train_support": 32000,
+        "support": 18871,
+        "precision": 0.9998898739056219,
+        "recall": 0.9622701499655556,
+        "f1": 0.9807193778353857,
+        "false_negatives": 712,
+        "false_positives": 2,
+        "most_common_wrong_prediction": "Exploits"
+      },
+      "Reconnaissance": {
+        "train_support": 8393,
+        "support": 3496,
+        "precision": 0.9152152481104173,
+        "recall": 0.7966247139588101,
+        "f1": 0.8518122037008717,
+        "false_negatives": 711,
+        "false_positives": 258,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Shellcode": {
+        "train_support": 906,
+        "support": 378,
+        "precision": 0.2536047497879559,
+        "recall": 0.791005291005291,
+        "f1": 0.3840719332048812,
+        "false_negatives": 79,
+        "false_positives": 880,
+        "most_common_wrong_prediction": "Fuzzers"
+      },
+      "Worms": {
+        "train_support": 104,
+        "support": 44,
+        "precision": 0.17333333333333334,
+        "recall": 0.5909090909090909,
+        "f1": 0.26804123711340205,
+        "false_negatives": 18,
+        "false_positives": 124,
+        "most_common_wrong_prediction": "Exploits"
+      }
+    },
+    "confusion_matrix": [
+      [
+        21811,
+        2147,
+        1,
+        25,
+        352,
+        12384,
+        0,
+        39,
+        239,
+        2
+      ],
+      [
+        2,
+        0,
+        0,
+        614,
+        61,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        24,
+        512,
+        31,
+        7,
+        0,
+        3,
+        6,
+        0
+      ],
+      [
+        8,
+        40,
+        14,
+        2743,
+        1053,
+        135,
+        1,
+        21,
+        71,
+        3
+      ],
+      [
+        26,
+        117,
+        35,
+        2907,
+        7107,
+        431,
+        1,
+        135,
+        267,
+        106
+      ],
+      [
+        22,
+        0,
+        10,
+        1231,
+        161,
+        4407,
+        0,
+        37,
+        189,
+        5
+      ],
+      [
+        1,
+        0,
+        8,
+        99,
+        426,
+        147,
+        18159,
+        4,
+        22,
+        5
+      ],
+      [
+        1,
+        1,
+        8,
+        295,
+        269,
+        51,
+        0,
+        2785,
+        83,
+        3
+      ],
+      [
+        2,
+        0,
+        1,
+        0,
+        3,
+        54,
+        0,
+        19,
+        299,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        10,
+        4,
+        0,
+        0,
+        3,
+        26
+      ]
+    ]
+  },
+  "test_seconds": 0.2324611459625885
+}

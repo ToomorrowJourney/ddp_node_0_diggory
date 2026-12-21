@@ -1,0 +1,255 @@
+{
+  "config": {
+    "data": "/tmp/unsw-ddp-official-s43/data.npz",
+    "output": "archive/distributed_training_starter/outputs/cmp_suite01_r2_split43",
+    "seed": 43,
+    "epochs": 8,
+    "global_batch_size": 256,
+    "eval_batch_size": 4096,
+    "alpha": 0.25,
+    "sampling": "shuffle",
+    "optimizer": "adam",
+    "lr": 0.001,
+    "sync_interval": 1,
+    "device": "cpu",
+    "test": false,
+    "allow_other_split": true
+  },
+  "baseline_split": false,
+  "test_ids_sha": "0c09a92e3a3b31ef",
+  "world_size": 2,
+  "device": "cpu",
+  "torch_version": "2.15.0+cpu",
+  "best_epoch": 7,
+  "validation": {
+    "accuracy": 0.7987909204973195,
+    "macro_f1": 0.5673809790509367,
+    "rare_macro_f1": 0.28108408067965,
+    "per_class": {
+      "Normal": {
+        "train_support": 44800,
+        "support": 11200,
+        "precision": 0.9444709930230335,
+        "recall": 0.8823214285714286,
+        "f1": 0.9123390112172829,
+        "false_negatives": 1318,
+        "false_positives": 581,
+        "most_common_wrong_prediction": "Fuzzers"
+      },
+      "Analysis": {
+        "train_support": 1600,
+        "support": 400,
+        "precision": 0.46808510638297873,
+        "recall": 0.165,
+        "f1": 0.24399260628465805,
+        "false_negatives": 334,
+        "false_positives": 75,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Backdoor": {
+        "train_support": 1397,
+        "support": 349,
+        "precision": 0.5581395348837209,
+        "recall": 0.06876790830945559,
+        "f1": 0.12244897959183673,
+        "false_negatives": 325,
+        "false_positives": 19,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "DoS": {
+        "train_support": 9811,
+        "support": 2453,
+        "precision": 0.34618916437098257,
+        "recall": 0.7684467998369343,
+        "f1": 0.4773360344390985,
+        "false_negatives": 568,
+        "false_positives": 3560,
+        "most_common_wrong_prediction": "Exploits"
+      },
+      "Exploits": {
+        "train_support": 26715,
+        "support": 6678,
+        "precision": 0.8067918160725586,
+        "recall": 0.5727762803234502,
+        "f1": 0.6699360714598476,
+        "false_negatives": 2853,
+        "false_positives": 916,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Fuzzers": {
+        "train_support": 14547,
+        "support": 3637,
+        "precision": 0.6583715873399372,
+        "recall": 0.7492438823205939,
+        "f1": 0.7008744855967078,
+        "false_negatives": 912,
+        "false_positives": 1414,
+        "most_common_wrong_prediction": "Normal"
+      },
+      "Generic": {
+        "train_support": 32000,
+        "support": 8000,
+        "precision": 0.9994890790650147,
+        "recall": 0.978125,
+        "f1": 0.9886916419230526,
+        "false_negatives": 175,
+        "false_positives": 4,
+        "most_common_wrong_prediction": "Exploits"
+      },
+      "Reconnaissance": {
+        "train_support": 8393,
+        "support": 2098,
+        "precision": 0.830005120327701,
+        "recall": 0.7726406101048617,
+        "f1": 0.8002962231547766,
+        "false_negatives": 477,
+        "false_positives": 332,
+        "most_common_wrong_prediction": "DoS"
+      },
+      "Shellcode": {
+        "train_support": 906,
+        "support": 227,
+        "precision": 0.5114754098360655,
+        "recall": 0.6872246696035242,
+        "f1": 0.5864661654135338,
+        "false_negatives": 71,
+        "false_positives": 149,
+        "most_common_wrong_prediction": "Reconnaissance"
+      },
+      "Worms": {
+        "train_support": 104,
+        "support": 26,
+        "precision": 0.3333333333333333,
+        "recall": 0.11538461538461539,
+        "f1": 0.17142857142857143,
+        "false_negatives": 23,
+        "false_positives": 6,
+        "most_common_wrong_prediction": "Exploits"
+      }
+    },
+    "confusion_matrix": [
+      [
+        9882,
+        50,
+        0,
+        12,
+        57,
+        1151,
+        0,
+        37,
+        11,
+        0
+      ],
+      [
+        31,
+        66,
+        0,
+        281,
+        21,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        24,
+        261,
+        53,
+        0,
+        0,
+        4,
+        5,
+        0
+      ],
+      [
+        9,
+        6,
+        2,
+        1885,
+        452,
+        45,
+        1,
+        17,
+        36,
+        0
+      ],
+      [
+        73,
+        13,
+        14,
+        2355,
+        3825,
+        158,
+        2,
+        179,
+        56,
+        3
+      ],
+      [
+        460,
+        6,
+        0,
+        265,
+        84,
+        2725,
+        0,
+        60,
+        37,
+        0
+      ],
+      [
+        3,
+        0,
+        0,
+        61,
+        80,
+        23,
+        7825,
+        3,
+        2,
+        3
+      ],
+      [
+        2,
+        0,
+        3,
+        325,
+        140,
+        4,
+        1,
+        1621,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        10,
+        29,
+        0,
+        32,
+        156,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        19,
+        3,
+        0,
+        0,
+        0,
+        3
+      ]
+    ]
+  },
+  "setup_seconds": 1.2313331599580124,
+  "training_wall_seconds": 25.166019762982614
+}

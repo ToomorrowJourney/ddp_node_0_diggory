@@ -1,5 +1,6 @@
 # Python environments and caches (including archived projects)
 .venv/
+.venv*/
 venv/
 __pycache__/
 *.py[cod]
@@ -13,7 +14,6 @@ __pycache__/
 
 # Raw datasets; keep source code, labels, and reports in Git
 /UNSW_NB15_*.csv
-/CSV Files/
 
 # Prepared arrays and serialized models can be very large
 *.npz
@@ -22,6 +22,8 @@ __pycache__/
 *.pkl
 *.pickle
 *.ckpt
+!experiments/**/*.npz
+!experiments/**/*.joblib
 
 # Generated training logs and run stdout (results.json/csv, per_class.csv, PNGs stay tracked)
 *.stdout
@@ -30,7 +32,7 @@ __pycache__/
 dataset/*.csv
 
 claude.md
-experiments/
+*.token
 
 # Kaggle / notebook scratch output
 /kaggle_working/

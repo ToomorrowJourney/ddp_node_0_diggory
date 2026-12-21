@@ -1,0 +1,46 @@
+UNSW-NB15 multiclass DDP benchmark | 2026-12-07
+Technique: baseline 512-256-128-64 MLP, Adam 0.001, weighted cross entropy, disjoint per-rank batches, validation macro-F1 checkpoint selection.
+Setup: single 2-vCPU host, Gloo for DDP, one thread per process, 8 epochs, seed 42, global batch 256.
+Data: alternate official CSV split, 140273 train / 35068 validation / 82332 test, 194 features.
+The preparation audit found 8541 official test rows matching official training-file feature vectors before validation extraction.
+Finalized 208-feature raw split is unavailable locally and its documented preprocessing memory peak exceeds this host RAM.
+Wall times are single-run observations, with other workspace verification active during parts of the benchmark.
+
+Validation at best checkpoint
+run           epoch  accuracy  macro_F1  rare_F1  train_wall_s
+r1_a0.25          8    0.8040    0.5815   0.3200         27.76
+r2_a0.25          8    0.8005    0.5746   0.3053         41.87
+r2_a0.5           7    0.7876    0.5850   0.3273         51.64
+r2_a0.75          6    0.7619    0.5454   0.2656         54.00
+
+Selected two-rank configuration by validation macro-F1: r2_a0.5.
+Frozen checkpoints scored on the official test CSV with one CPU process; no retraining.
+
+
+r1_a0.25: accuracy=0.7137 macro_F1=0.4517 rare_F1=0.1324 test_s=0.66
+rare class    support  precision  recall      F1    FN    FP  most common wrong prediction
+Analysis          677     0.0000  0.0000  0.0000   677  1067  DoS
+Backdoor          583     0.2049  0.0429  0.0709   558    97  DoS
+Shellcode         378     0.1810  0.7804  0.2938    83  1335  Fuzzers
+Worms              44     0.1707  0.1591  0.1647    37    34  Exploits
+
+r2_a0.25: accuracy=0.7060 macro_F1=0.4462 rare_F1=0.1230 test_s=0.60
+rare class    support  precision  recall      F1    FN    FP  most common wrong prediction
+Analysis          677     0.0000  0.0000  0.0000   677  1132  DoS
+Backdoor          583     0.1802  0.0532  0.0821   552   141  DoS
+Shellcode         378     0.1564  0.8175  0.2625    69  1667  Fuzzers
+Worms              44     0.1373  0.1591  0.1474    37    44  Exploits
+
+r2_a0.5: accuracy=0.6967 macro_F1=0.4796 rare_F1=0.1806 test_s=0.60
+rare class    support  precision  recall      F1    FN    FP  most common wrong prediction
+Analysis          677     0.0000  0.0000  0.0000   677  2305  DoS
+Backdoor          583     0.2376  0.0412  0.0702   559    77  DoS
+Shellcode         378     0.2536  0.7910  0.3841    79   880  Fuzzers
+Worms              44     0.1733  0.5909  0.2680    18   124  Exploits
+
+Two-launch test: two independent torchrun launchers on localhost completed uneven training and validation batches and broadcast the best checkpoint before test.
+Two-machine run pending: rank 0 172.31.31.153; rank 1 172.31.27.44. Direct SSH reaches rank 1. Its host key is unverified and the configured client identity is unavailable here.
+
+rsync -aP -e 'ssh -o ProxyJump=none' \
+/home/ddp-canh/cyberattack_detection/ \
+ddp-node-1:/home/ddp-canh/cyberattack_detection/
