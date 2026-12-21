@@ -168,7 +168,7 @@ Kích thước gradient mỗi bước là $M = 272.970 \times 4~\text{byte} \app
 \end{tabular}
 \end{table}
 
-Giá mỗi máy mỗi giờ gồm giá On-Demand Linux của \code{m7i-flex.large} tại Sydney là 0,1197~USD (theo AWS Console lúc tạo máy) cộng 0,005~USD cho một địa chỉ IPv4 công khai; chưa tính ổ EBS \code{gp3} 20~GiB, vốn bị tính theo dung lượng kể cả khi máy đã Stop. Chi phí một lượt $=$ giá/giờ $\times$ số máy $\times$ thời gian chạy. Với cùng một lượt huấn luyện, hai máy chỉ nhanh hơn 5\% nhưng tốn gần \textbf{gấp đôi} (1,9 lần) chi phí, vì phải trả tiền cho hai máy trong gần cùng một khoảng thời gian.
+Giá mỗi máy mỗi giờ gồm giá On-Demand Linux của \code{m7i-flex.large} tại Sydney là 0,1197~USD (theo AWS Console lúc tạo máy) cộng 0,005~USD cho một địa chỉ IPv4 công khai; chưa tính các ổ EBS \code{gp3} (30~GiB trên \code{ddp-node-0} và 20~GiB trên \code{ddp-node-1}), vốn bị tính theo dung lượng kể cả khi máy đã Stop. Chi phí một lượt $=$ giá/giờ $\times$ số máy $\times$ thời gian chạy. Với cùng một lượt huấn luyện, hai máy chỉ nhanh hơn 5\% nhưng tốn gần \textbf{gấp đôi} (1,9 lần) chi phí, vì phải trả tiền cho hai máy trong gần cùng một khoảng thời gian.
 
 Chi phí của bản thân các lượt huấn luyện rất nhỏ (cả bộ 10 lượt chạy mất khoảng 4 phút). Phần lớn chi phí thực tế là thời gian máy ở trạng thái Running trong lúc cài đặt, viết mã và dò lỗi. Nếu để hai máy chạy liên tục thì mỗi ngày tốn khoảng $2 \times 0{,}1247 \times 24 \approx 6$~USD, tức hết 100~USD credit sau khoảng 16--17 ngày; vì vậy nhóm luôn Stop máy sau mỗi buổi làm việc.
 

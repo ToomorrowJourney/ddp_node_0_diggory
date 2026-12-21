@@ -16,7 +16,7 @@
 ]
     % ----- may ao -----
     \node[ec2] (n0) at (9.2,1.2) {\textbf{ddp-node-0}\\ \code{m7i-flex.large}\\ \textbf{rank 0} (master, cổng 29500)\\ Nginx LB, Redis, Mosquitto, 2 API\\ IP nội bộ \code{172.31.31.153}};
-    \node[ec2] (n1) at (17.5,1.2) {\textbf{ddp-node-1}\\ \code{m7i-flex.large}\\ \textbf{rank 1}\\ 2 API replicas, MQTT/Locust\\ IP nội bộ \code{172.31.27.44}};
+    \node[ec2] (n1) at (18.6,1.2) {\textbf{ddp-node-1}\\ \code{m7i-flex.large}\\ \textbf{rank 1}\\ 2 API replicas, MQTT/Locust\\ IP nội bộ \code{172.31.27.44}};
     \node[ebs, below=0.55cm of n0] (e0) {EBS \code{gp3} \textbf{30 GiB}\\ mã nguồn, Docker, kết quả};
     \node[ebs, below=0.55cm of n1] (e1) {EBS \code{gp3} 20 GiB\\ mã nguồn, \code{data.npz}, API};
     \draw[thick, green!50!black] (n0) -- (e0);
@@ -24,30 +24,30 @@
     % Security Group
     \node[draw=red!70!black, dashed, thick, rounded corners=3pt, inner sep=7pt, fit={(n0)(n1)(e0)(e1)}] (sg) {};
     \node[anchor=south, font=\footnotesize\bfseries, text=red!70!black] at (sg.north) {Security Group \code{ddp-workers}};
-% Gloo + Cloud-Native internal traffic
-\draw[gloo] (n0.east) -- node[above=2pt, align=center, font=\footnotesize, text=blue!70!black] {DDP Gloo / Redis / MQTT\\ API nội bộ (All TCP)} node[below=2pt, font=\footnotesize, text=blue!70!black] {qua IP nội bộ VPC} (n1.west);
-% ----- cac vung long nhau -----
-\begin{scope}[on background layer]
-    \node[zone, draw=teal!70!black, fill=teal!4, fit={(sg) (n0) ($(sg.north west)+(-0.2,1.45)$)}] (subnet) {};
-    \node[zone, draw=blue!50!black, fill=none, inner sep=14pt, fit={(subnet) ($(subnet.west)+(-2.1,0)$) ($(subnet.north)+(0,0.5)$)}] (vpc) {};
-    \node[zone, draw=black!60, fill=none, inner sep=12pt, fit={(vpc) ($(vpc.north)+(0,0.5)$)}] (region) {};
-    \node[zone, draw=orange!70!black, very thick, inner sep=10pt, fit={(region) ($(region.north)+(0,0.5)$)}] (aws) {};
-\end{scope}
-\node[zlabel, text=teal!60!black] at (subnet.north west) {Subnet công khai, AZ \code{ap-southeast-2c}};
-\node[zlabel, text=blue!60!black] at (vpc.north west) {VPC mặc định \code{172.31.0.0/16}};
-\node[zlabel] at (region.north west) {Region \code{ap-southeast-2} (Sydney)};
-\node[zlabel, text=orange!70!black] at (aws.north west) {AWS Cloud (Free plan)};
-% Internet Gateway tren bien VPC
-\node[draw=purple!70!black, fill=purple!8, rounded corners=2pt, align=center, font=\footnotesize, minimum height=1.0cm] (igw) at (vpc.west |- n0) {Internet\\ Gateway};
-% ----- ngoai AWS -----
-\node[cloud, draw=black!60, fill=gray!5, cloud puffs=11, aspect=1.6, minimum width=2.4cm, minimum height=1.5cm] (inet) at ($(igw)+(-3.4,0)$) {Internet};
-\node[laptop] (l1) at ($(inet)+(-3.5,1.1)$) {Laptop thành viên\\ VS Code Remote-SSH};
-\node[laptop] (l2) at ($(inet)+(-3.5,-1.1)$) {Laptop thành viên\\ SSH Tunnel (\code{-L :8001})};
-\draw[ssh] (l1.east) -- (inet);
-\draw[ssh] (l2.east) -- (inet);
-\draw[ssh] (inet) -- (igw);
-\draw[ssh] (igw.east) -- node[above, font=\footnotesize, pos=0.5] {SSH / -L} (n0.west);
-\draw[ssh] (igw.north) |- ($(n0.north)+(0,0.75)$) -| node[pos=0.3, above, font=\footnotesize] {SSH (TCP 22) qua IP công khai của từng máy} (n1.north);
+    % Gloo + Cloud-Native internal traffic
+    \draw[gloo] (n0.east) -- node[above=3pt, align=center, font=\scriptsize, text=blue!70!black] {DDP Gloo / Redis / MQTT\\ API nội bộ (All TCP)} node[below=3pt, font=\scriptsize, text=blue!70!black] {qua IP nội bộ VPC} (n1.west);
+    % ----- cac vung long nhau -----
+    \begin{scope}[on background layer]
+        \node[zone, draw=teal!70!black, fill=teal!4, fit={(sg) (n0) ($(sg.north west)+(-0.2,1.45)$)}] (subnet) {};
+        \node[zone, draw=blue!50!black, fill=none, inner sep=14pt, fit={(subnet) ($(subnet.west)+(-2.1,0)$) ($(subnet.north)+(0,0.5)$)}] (vpc) {};
+        \node[zone, draw=black!60, fill=none, inner sep=12pt, fit={(vpc) ($(vpc.north)+(0,0.5)$)}] (region) {};
+        \node[zone, draw=orange!70!black, very thick, inner sep=10pt, fit={(region) ($(region.north)+(0,0.5)$)}] (aws) {};
+    \end{scope}
+    \node[zlabel, text=teal!60!black] at (subnet.north west) {Subnet công khai, AZ \code{ap-southeast-2c}};
+    \node[zlabel, text=blue!60!black] at (vpc.north west) {VPC mặc định \code{172.31.0.0/16}};
+    \node[zlabel] at (region.north west) {Region \code{ap-southeast-2} (Sydney)};
+    \node[zlabel, text=orange!70!black] at (aws.north west) {AWS Cloud (Free plan)};
+    % Internet Gateway tren bien VPC
+    \node[draw=purple!70!black, fill=purple!8, rounded corners=2pt, align=center, font=\footnotesize, minimum height=1.0cm] (igw) at (vpc.west |- n0) {Internet\\ Gateway};
+    % ----- ngoai AWS -----
+    \node[cloud, draw=black!60, fill=gray!5, cloud puffs=11, aspect=1.6, minimum width=2.4cm, minimum height=1.5cm] (inet) at ($(igw)+(-3.4,0)$) {Internet};
+    \node[laptop] (l1) at ($(inet)+(-3.5,1.1)$) {Laptop thành viên\\ VS Code Remote-SSH};
+    \node[laptop] (l2) at ($(inet)+(-3.5,-1.1)$) {Laptop thành viên\\ SSH Tunnel (\code{-L :8001})};
+    \draw[ssh] (l1.east) -- (inet);
+    \draw[ssh] (l2.east) -- (inet);
+    \draw[ssh] (inet) -- (igw);
+    \draw[ssh] (igw.east) -- node[above, font=\footnotesize, pos=0.5] {SSH / -L} (n0.west);
+    \draw[ssh] (igw.north) |- ($(n0.north)+(0,0.75)$) -| node[pos=0.3, above, font=\footnotesize] {SSH (TCP 22) qua IP công khai của từng máy} (n1.north);
 \end{tikzpicture}}
 \caption{Kiến trúc hệ thống hai nút trên AWS. Thành viên kết nối từ laptop vào IP công khai qua SSH và mở SSH tunnel \code{-L} tới cổng Dashboard \code{:8001} (đường màu đen); hai máy trao đổi gradient DDP (Gloo), dữ liệu Redis, MQTT và lưu lượng API nội bộ qua IP riêng trong VPC (đường màu xanh). Ổ đĩa EBS của \code{ddp-node-0} đã mở rộng lên 30~GiB cho cụm Docker; Security Group \code{ddp-workers} bao quanh cả hai máy.}\label{fig:architecture}
 \end{figure}

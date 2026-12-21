@@ -171,21 +171,21 @@ def plot_loadtest(loadtest_dir, output_path, slide_mode=False):
         fontsize=title_fs,
         fontweight="bold",
         color="#003B71",
-        y=0.98,
+        y=0.96,
     )
     if legend_handles:
         fig.legend(
             handles=legend_handles,
             loc="upper center",
-            bbox_to_anchor=(0.5, 0.91),
+            bbox_to_anchor=(0.5, 0.89),
             ncol=2,
             frameon=False,
             fontsize=legend_fs,
         )
-    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.84))
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.82))
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, facecolor="white", bbox_inches="tight", pad_inches=0.25)
+    fig.savefig(output_path, facecolor="white", bbox_inches="tight", pad_inches=0.35)
     plt.close(fig)
     print(f"[plot_results] Saved load test chart -> {output_path}")
     return output_path
@@ -328,12 +328,12 @@ def plot_ddp_scaling(summary_csv, output_path, slide_mode=False):
         fontsize=title_fs,
         fontweight="bold",
         color="#003B71",
-        y=0.98,
+        y=0.96,
     )
-    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.90))
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.88))
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_path, facecolor="white", bbox_inches="tight", pad_inches=0.25)
+    fig.savefig(output_path, facecolor="white", bbox_inches="tight", pad_inches=0.35)
     plt.close(fig)
     print(f"[plot_results] Saved DDP scaling chart -> {output_path}")
     return output_path
