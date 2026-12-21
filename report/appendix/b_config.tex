@@ -1,0 +1,68 @@
+\chapter{Tham số của trainer và script chạy}\label{app:config}
+
+\section{Tham số dòng lệnh và biến môi trường}
+
+Bảng~\ref{tab:app-args} liệt kê các tham số dòng lệnh của trainer \code{train\_baseline.py} và biến môi trường tương ứng mà \code{run\_two\_nodes.sh} truyền vào. Mỗi lượt trong bộ \code{suite01} chỉ đổi một vài biến so với giá trị của lượt đối chứng (cột cuối).
+
+% Nguon: src/train_baseline.py (argparse), run_two_nodes.sh, run_all_comparisons.sh
+\begin{table}[H]
+\centering
+\caption{Tham số của trainer và giá trị dùng trong bộ \code{suite01}}\label{tab:app-args}
+\small
+\begin{tabularx}{\linewidth}{|l|l|>{\raggedright\arraybackslash}X|l|}
+\hline
+\textbf{Tham số trainer} & \textbf{Biến môi trường} & \textbf{Ý nghĩa} & \textbf{Đối chứng} \\ \hline
+\code{-{}-data} & \code{DDP\_DATA} & Đường dẫn \code{data.npz} & seed 42 \\ \hline
+\code{-{}-seed} & \code{DDP\_SEED} & Seed chia dữ liệu và huấn luyện & 42 \\ \hline
+\code{-{}-epochs} & \code{DDP\_EPOCHS} & Số epoch & 8 \\ \hline
+\code{-{}-global-batch-size} & \code{DDP\_BATCH} & Batch toàn cục, chia đều cho các rank & 256 \\ \hline
+\code{-{}-alpha} & \code{DDP\_ALPHA} & Mức trọng số lớp, Công thức~\eqref{eq:class-weight} & 0,25 \\ \hline
+\code{-{}-sampling} & \code{DDP\_SAMPLING} & \code{shuffle} hoặc \code{stratified} & \code{shuffle} \\ \hline
+\code{-{}-optimizer} & \code{DDP\_OPTIMIZER} & \code{adam} hoặc \code{sgd} & \code{adam} \\ \hline
+\code{-{}-lr} & \code{DDP\_LR} & Learning rate & 0,001 \\ \hline
+\code{-{}-sync-interval} & \code{DDP\_SYNC\_INTERVAL} & 1: đồng bộ gradient mỗi bước; $k > 1$: Local SGD, lấy trung bình trọng số sau $k$ bước (chỉ dùng với SGD) & 1 \\ \hline
+\code{-{}-test} & \code{DDP\_TEST} & Đánh giá checkpoint tốt nhất trên tập test & tắt \\ \hline
+\code{-{}-eval-batch-size} & --- & Batch khi đánh giá & 4.096 \\ \hline
+\code{-{}-device} & --- & Thiết bị; script luôn đặt \code{cpu} & \code{cpu} \\ \hline
+\code{-{}-output} & \code{DDP\_RUN} & Tên thư mục kết quả trong \code{outputs/} & \code{cmp\_suite01\_...} \\ \hline
+--- & \code{DDP\_THREADS} & Số luồng CPU mỗi tiến trình, đặt vào \path{OMP_NUM_THREADS} & 1 (mốc 1 máy: 2) \\ \hline
+--- & \code{DDP\_SINGLE} & 1: chạy một tiến trình trên một máy & 0 \\ \hline
+--- & \code{DDP\_PORT} & Cổng rendezvous trên \code{ddp-node-0} & 29611--29619 \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Các lượt chạy của bộ so sánh}
+\begin{lstlisting}[language=bash,caption={Các lượt trong run\_all\_comparisons.sh (rút gọn)},label={lst:app-suite}]
+# moi luot: DDP_SEED=42 DDP_EPOCHS=8 DDP_TEST=0 DDP_ALPHA=0.25 DDP_BATCH=256
+#           DDP_SAMPLING=shuffle DDP_OPTIMIZER=adam DDP_LR=0.001 DDP_SYNC_INTERVAL=1
+run_trial r1_a025       0 DDP_SINGLE=1 DDP_THREADS=2      # chi tren rank 0
+run_trial r2_a025       1
+run_trial r2_a050       2 DDP_ALPHA=0.50
+run_trial r2_a075       3 DDP_ALPHA=0.75
+run_trial r2_b512       4 DDP_BATCH=512
+run_trial r2_stratified 5 DDP_SAMPLING=stratified
+run_trial r2_split43    6 DDP_SEED=43 DDP_DATA=/tmp/unsw-ddp-official-s43/data.npz
+run_trial update_grad1  7 DDP_OPTIMIZER=sgd DDP_LR=0.01
+run_trial update_model4 8 DDP_OPTIMIZER=sgd DDP_LR=0.01 DDP_SYNC_INTERVAL=4
+run_trial update_model8 9 DDP_OPTIMIZER=sgd DDP_LR=0.01 DDP_SYNC_INTERVAL=8
+# tham so thu hai la do lech cong: cong = 29610 + do lech
+\end{lstlisting}
+
+\section{Một bước huấn luyện trong trainer}
+Đoạn mã chính của một bước huấn luyện trong trainer được trích ở Mã nguồn~\ref{lst:app-step}. Mỗi rank lấy phần \code{batch[rank::world]} của batch toàn cục; loss được chuẩn hóa theo tổng trọng số của cả batch toàn cục, nên gradient trung bình mà DDP tính ra đúng bằng gradient của loss trên toàn batch. Ở chế độ Local SGD, \code{no\_sync()} tạm tắt đồng bộ gradient và trainer tự lấy trung bình trọng số sau mỗi $k$ bước.
+
+\begin{lstlisting}[language=Python,caption={Một bước huấn luyện trong train\_baseline.py (rút gọn)},label={lst:app-step}]
+for index, batch in enumerate(batches):            # batch: chi so cua batch toan cuc
+    local = batch[rank::world]                      # rank 0: vi tri chan, rank 1: le
+    features, labels = x[local], y[local]
+    optimizer.zero_grad(set_to_none=True)
+    with net.no_sync() if local_sgd else nullcontext():
+        logits = net(features)                      # DDP all-reduce gradient trong backward
+        loss_sum = cross_entropy(logits, labels, weight=class_weights, reduction="sum")
+        (loss_sum * world / weight_sums[index]).backward()
+    optimizer.step()
+    if local_sgd and ((index + 1) % sync_interval == 0 or index + 1 == len(batches)):
+        flat = parameters_to_vector(net.parameters())
+        reduce_sum(flat)                            # all-reduce tong trong so
+        copy_back(net, flat / world)                # lay trung binh giua cac rank
+\end{lstlisting}

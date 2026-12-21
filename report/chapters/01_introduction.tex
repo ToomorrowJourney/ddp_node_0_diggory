@@ -1,0 +1,58 @@
+\chapter{Giới thiệu}\label{chap:intro}
+
+\section{Bối cảnh}
+Tấn công mạng đang gia tăng cả về số lượng lẫn mức độ thiệt hại. Theo báo cáo an ninh mạng năm 2026 của Check Point Research, trong năm 2025 mỗi tổ chức trên thế giới phải hứng chịu trung bình \textbf{1.968 cuộc tấn công mỗi tuần}, tăng 70\% so với năm 2023\cite{checkpoint2026}. Báo cáo \emph{Cost of a Data Breach 2025} của IBM ước tính chi phí trung bình của một vụ rò rỉ dữ liệu là \textbf{4,44 triệu USD}, và trung bình phải mất \textbf{241 ngày} để phát hiện và ngăn chặn một vụ xâm phạm\cite{ibm2025breach}. Việt Nam cũng không nằm ngoài xu hướng này: khảo sát của Hiệp hội An ninh mạng quốc gia (NCA) với 4.935 cơ quan, doanh nghiệp cho thấy \textbf{46,15\%} đơn vị đã bị tấn công mạng ít nhất một lần trong năm 2024\cite{nca2024}. Vì thời gian phát hiện quá dài và thiệt hại quá lớn, các tổ chức cần hệ thống phát hiện xâm nhập (Intrusion Detection System -- IDS) có khả năng tự động nhận diện lưu lượng bất thường. Các IDS dùng luật hoặc chữ ký (signature) chỉ nhận ra những mẫu tấn công đã biết. Vì vậy, hướng tiếp cận dùng học máy, tức học hành vi của lưu lượng bình thường và lưu lượng tấn công trực tiếp từ dữ liệu luồng mạng, ngày càng được nghiên cứu và ứng dụng rộng rãi.
+
+Chất lượng của một IDS dùng học máy phụ thuộc vào lượng dữ liệu mà nó được huấn luyện, và dữ liệu lưu lượng mạng lại rất lớn. Bản đầy đủ của bộ UNSW-NB15 có khoảng \textbf{2,54 triệu} bản ghi luồng mạng\cite{moustafa2015unsw}; bộ CSE-CIC-IDS2018 có \textbf{16,2 triệu} luồng với 75 đặc trưng\cite{sarhan2020netflow}. Trong môi trường thực, một doanh nghiệp có thể sinh ra lượng dữ liệu tương đương chỉ trong vài ngày, và mô hình phải được huấn luyện lại thường xuyên để theo kịp các kiểu tấn công mới. Đồng thời, các mô hình học sâu ngày càng lớn: theo Epoch AI, lượng tính toán dùng để huấn luyện các mô hình AI tiêu biểu đã tăng khoảng \textbf{4--5 lần mỗi năm} kể từ năm 2010\cite{epoch2024compute}. Khi cả dữ liệu lẫn mô hình cùng lớn lên, huấn luyện trên một máy duy nhất trở nên chậm, mỗi lần thử nghiệm hoặc cập nhật mô hình phải chờ lâu, và đến một lúc sẽ chạm giới hạn phần cứng của một máy.
+
+Điện toán đám mây cho phép giải quyết vấn đề này mà không cần đầu tư phần cứng ban đầu. Theo định nghĩa của NIST, đám mây cung cấp tài nguyên \emph{tự phục vụ theo yêu cầu} và có thể \emph{co giãn nhanh}, người dùng chỉ trả tiền cho phần tài nguyên đã dùng (pay-as-you-go)\cite{mell2011nist}. Thị trường này tăng trưởng mạnh: Gartner ước tính chi tiêu toàn cầu cho dịch vụ đám mây công cộng tăng từ 595,7 tỷ USD năm 2024 lên khoảng \textbf{723,4 tỷ USD} năm 2025 (tăng 21,5\%), một phần do nhu cầu tài nguyên cho AI\cite{gartner2024cloud}. Nhờ đó, một nhóm nhỏ có thể thuê nhiều máy ảo trong vài giờ, chia dữ liệu cho các máy cùng huấn luyện song song (huấn luyện phân tán), rồi tắt máy khi xong việc. Tuy nhiên, huấn luyện phân tán không phải lúc nào cũng nhanh hơn: các máy phải liên tục trao đổi gradient qua mạng, và chi phí thuê tăng theo số máy. Đề tài này đo cụ thể lợi ích và chi phí đó trên một bài toán phát hiện tấn công mạng.
+
+\section{Mục tiêu đề tài}
+Nhóm xây dựng và đánh giá một hệ thống khép kín hai giai đoạn trên \textbf{Amazon Web Services (AWS)} gồm hai máy ảo EC2 \code{m7i-flex.large}: (1) huấn luyện phân tán mô hình phân loại tấn công mạng 10 lớp trên bộ dữ liệu UNSW-NB15\cite{moustafa2015unsw} bằng \textbf{PyTorch DistributedDataParallel (DDP)} qua backend \textbf{Gloo} trên CPU, và (2) tái kiến trúc chính checkpoint tốt nhất thành một cụm phục vụ suy luận \textbf{Cloud-Native phi trạng thái (Stateless)} tích hợp Docker Compose, Nginx Load Balancer, Redis Pub/Sub SSE, Mosquitto MQTT và nạp lô CSV mới. Cụ thể:
+\begin{itemize}
+    \item Thiết kế và dựng hạ tầng trên AWS trong phạm vi gói Free plan: hai máy ảo EC2 \code{m7i-flex.large} trong cùng subnet, mở rộng sống ổ đĩa EBS của \code{ddp-node-0} lên 30~GiB cho cụm container, Security Group \code{ddp-workers} cho phép liên lạc qua IP nội bộ và truy cập từ xa bằng VS Code Remote-SSH với tài khoản riêng cho từng thành viên.
+    \item Triển khai huấn luyện phân tán đa máy bằng \code{torchrun} và DDP (backend Gloo trên CPU); đo đạc bộ 10 cấu hình \code{suite01} và mở rộng kiểm định thống kê \textbf{3 seed (42, 43, 44)} trên cấu hình tài nguyên \textbf{1--4 vCPU} để định lượng thời gian, speedup, hiệu suất song song và chất lượng phân loại (macro-F1).
+    \item Đóng gói và triển khai cụm phục vụ Cloud-Native gồm \textbf{8 container trên 2 máy EC2} (4 replica API phi trạng thái, Nginx cân bằng tải \code{least\_conn}, Redis 7 lưu trạng thái chia sẻ và Pub/Sub SSE, Mosquitto MQTT + \code{mqtt\_bridge.py}, cùng tính năng \code{Import New Dataset (.csv)}), kiểm chứng bằng bộ kiểm thử tự động và kiểm thử tải lớn bằng Locust ở mức \textbf{100, 300 và 500 người dùng đồng thời}.
+    \item Ước tính chi phí chạy trên đám mây, đối chiếu trực diện bản chất \emph{communication-bound} của DDP với khả năng mở rộng ngang của tầng phục vụ Stateless trên cùng phần cứng, đồng thời thiết kế kiến trúc đích AWS Production Multi-AZ cho quy mô \textbf{1.000--5.000 người dùng}.
+\end{itemize}
+
+\section{Câu hỏi chính}
+Đề tài tập trung trả lời hai câu hỏi thực nghiệm cốt lõi trên cùng một cụm phần cứng EC2:
+\begin{enumerate}
+    \item \emph{Pha huấn luyện phân tán (DDP):} Khi giữ nguyên mô hình, dữ liệu và batch toàn cục, huấn luyện trên \textbf{hai máy EC2} bằng \textbf{PyTorch DDP} (từ 1 đến 4 vCPU qua 3 seed) giảm thời gian bao nhiêu so với \textbf{một máy}, chất lượng phân loại thay đổi thế nào, và chi phí đám mây tăng/giảm ra sao?
+    \item \emph{Pha phục vụ Cloud-Native (Stateless Serving):} Khi chuyển mô hình sang kiến trúc \textbf{cụm 4 replica phi trạng thái} kết hợp Redis Pub/Sub, Nginx \code{least\_conn} và MQTT trên chính cặp máy ảo \code{m7i-flex.large} đó, thông lượng (RPS), độ trễ phân vị p95 và tỷ lệ lỗi cải thiện ra sao dưới tải đồng thời tới \textbf{500 người dùng} so với triển khai đơn replica?
+\end{enumerate}
+
+\section{Phạm vi}
+Đề tài tập trung vào \textbf{hạ tầng đám mây, kỹ thuật huấn luyện phân tán DDP và kiến trúc mở rộng ngang Cloud-Native cho tầng phục vụ suy luận}, không nhằm tìm ra họ mô hình học máy có điểm cao nhất trên UNSW-NB15. Ở Pha huấn luyện, mô hình MLP, dữ liệu và siêu tham số gốc được giữ cố định để cô lập ảnh hưởng của việc phân tán và tài nguyên CPU; ở Pha phục vụ, chính checkpoint có Val Macro-F1 cao nhất (\code{r2\_stratified}) được nạp vào cụm Docker để đo hiệu năng chịu tải thực tế. Bảng~\ref{tab:scope} tóm tắt phạm vi thực hiện của đề tài.
+
+\begin{table}[H]
+\centering
+\caption{Phạm vi đề tài}\label{tab:scope}
+\begin{tabularx}{\linewidth}{|l|X|}
+\hline
+\textbf{Hạng mục} & \textbf{Trong phạm vi} \\ \hline
+Nhà cung cấp đám mây & AWS, gói Free plan (100 USD credit), Region \code{ap-southeast-2} (Sydney) \\ \hline
+Mô hình dịch vụ & IaaS: EC2, EBS (30~GiB trên Node~0, 20~GiB trên Node~1), VPC (Security Group, Internet Gateway) \\ \hline
+Bài toán & Phân loại đa lớp \code{attack\_cat}: Normal + 9 loại tấn công \\ \hline
+Dữ liệu & UNSW-NB15, hai file chia sẵn: 175.341 dòng train (tách thành 140.273 dòng học và 35.068 dòng validation) và 82.332 dòng test \\ \hline
+Mô hình & Một mạng MLP duy nhất (Mục~\ref{sec:model}), dùng chung cho cả huấn luyện DDP và phục vụ suy luận \\ \hline
+Huấn luyện phân tán & Data parallelism, PyTorch DDP (All-Reduce qua Gloo trên CPU): bộ 10 cấu hình \code{suite01} (batch 256/512, trọng số lớp, batch phân tầng, Local SGD) và kiểm định \textbf{3 seed (42, 43, 44) trên 1--4 vCPU} (Chương~\ref{chap:experiments}) \\ \hline
+Phục vụ Cloud-Native & Đóng gói \textbf{8 container Docker Compose trên 2 EC2}: Nginx \code{least\_conn} LB (\code{:8001}/\code{:8002}), 4 API replica phi trạng thái, Redis 7 + Pub/Sub SSE, Mosquitto MQTT + \code{mqtt\_bridge.py}, \code{POST /api/dataset/import} (batch CSV), kiểm thử tự động (\code{pytest} + smoke test JS) và kiểm thử tải \textbf{Locust 100--500 users} (\code{SINGLE} vs \code{CLUSTER}), kèm thiết kế kiến trúc đích AWS Multi-AZ 1.000--5.000 users (Chương~\ref{chap:cloud-native}) \\ \hline
+Chỉ số đánh giá & Thời gian huấn luyện, speedup, hiệu suất song song, macro-F1, F1 nhóm hiếm, accuracy (validation/test); thông lượng RPS, độ trễ p50/p95, tỷ lệ lỗi và chi phí USD \\ \hline
+Ngoài phạm vi &
+\begin{minipage}[t]{\linewidth}
+\begin{itemize}[leftmargin=*,nosep,before=\vspace{-0.4\baselineskip}]
+    \item So sánh và tối ưu nhiều họ mô hình ngoài MLP (Random Forest, XGBoost, \ldots) hay tối ưu siêu tham số tự động.
+    \item Huấn luyện trên GPU với backend NCCL: các loại máy có GPU không thuộc gói Free plan.
+    \item Mở rộng thực tế quá 2 máy ảo EC2; Cluster Placement Group; song song mô hình (model/pipeline parallelism).
+    \item Federated Learning trên nhiều máy thật (\code{unsw/federated.py} chỉ mô phỏng cục bộ trong một máy).
+    \item Triển khai thực tế các dịch vụ quản lý ngoài Free plan như Kubernetes/EKS, SageMaker, ElastiCache/MSK (được đưa vào thiết kế kiến trúc đích và hoạch định năng lực ở Mục~\ref{sec:aws-production}).
+    \item Bắt gói tin trực tiếp (\code{pcap}/NIC sniffing) trên lưu lượng mạng doanh nghiệp thực tế (tầng suy luận chạy trên luồng phát lại đặc trưng UNSW-NB15 qua MQTT/HTTP và tải tệp CSV).
+\end{itemize}
+\end{minipage} \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Cấu trúc báo cáo}
+Báo cáo gồm 9 chương và 3 phụ lục. Chương~\ref{chap:background} trình bày cơ sở lý thuyết về điện toán đám mây và huấn luyện phân tán. Chương~\ref{chap:data} mô tả bài toán, dữ liệu và mô hình. Chương~\ref{chap:architecture} trình bày kiến trúc hệ thống trên AWS. Chương~\ref{chap:deployment} mô tả các bước triển khai hạ tầng và môi trường. Chương~\ref{chap:experiments} trình bày thiết kế thí nghiệm DDP (\code{suite01}, kiểm định 3 seed 1--4 vCPU), kết quả test và chi phí. Chương~\ref{chap:cloud-native} trình bày quá trình mở rộng hệ thống sang kiến trúc Cloud-Native 8 container (Docker, Nginx, Redis, MQTT, Import CSV), kiểm thử tải lớn bằng Locust (100--500 users), đối chiếu DDP với Serving và hoạch định năng lực AWS Multi-AZ cho 1.000--5.000 người dùng. Chương~\ref{chap:ai} khai báo minh bạch việc sử dụng công cụ AI. Chương~\ref{chap:conclusion} tổng kết kết quả, hạn chế, bài học kinh nghiệm và hướng phát triển. Phụ lục~\ref{app:reproduce} hướng dẫn chạy lại và cấu trúc nộp bài, Phụ lục~\ref{app:config} liệt kê tham số của trainer và Phụ lục~\ref{app:results} trình bày kết quả chi tiết từng lớp.

@@ -1,0 +1,54 @@
+% So do tuan tu mot buoc huan luyen DDP giua hai node (ve bang TikZ).
+% So buoc moi epoch: ceil(140.273 / 2 / 128) = 548.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >={Stealth[length=2mm]},
+  head/.style={draw=orange!80!black, fill=orange!10, rounded corners=2pt, align=center, text width=4.4cm, inner sep=4pt, font=\small\bfseries},
+  act/.style={draw=black!60, fill=white, rounded corners=1.5pt, align=center, text width=4.4cm, inner sep=3pt, minimum height=0.65cm},
+  wait/.style={act, dashed, fill=gray!8, text=black!60},
+  msg/.style={->, thick, blue!70!black},
+  ttl/.style={font=\footnotesize\bfseries},
+]
+\def\L{0} \def\R{9.6}
+\node[head] (h0) at (\L,0) {rank 0 \\ \normalfont\code{ddp-node-0}};
+\node[head] (h1) at (\R,0) {rank 1 \\ \normalfont\code{ddp-node-1}};
+\draw[dashed, black!40] (h0.south) -- (\L,-14.6);
+\draw[dashed, black!40] (h1.south) -- (\R,-14.6);
+% ---------- mot buoc huan luyen ----------
+\node[ttl, anchor=west] at (-2.4,-0.88) {Mỗi bước huấn luyện (548 bước mỗi epoch)};
+\node[act] at (\L,-1.7) {Lấy 128 mẫu ở vị trí chẵn của batch};
+\node[act] at (\R,-1.7) {Lấy 128 mẫu ở vị trí \textbf{lẻ} của batch};
+\node[act] at (\L,-2.7) {Lan truyền xuôi, tính loss};
+\node[act] at (\R,-2.7) {Lan truyền xuôi, tính loss};
+\node[act] at (\L,-3.7) {Lan truyền ngược $\rightarrow$ gradient $g_0$};
+\node[act] at (\R,-3.7) {Lan truyền ngược $\rightarrow$ gradient $g_1$};
+% All-Reduce
+\begin{scope}[on background layer]
+  \fill[blue!5] (-2.4,-4.3) rectangle (12.0,-8.25);
+\end{scope}
+\node[ttl, text=blue!70!black, anchor=north west] at (-2.35,-4.35) {All-Reduce (Gloo, ring)};
+\node[ttl, text=blue!70!black, anchor=west] at (-2.35,-5.95) {Reduce-Scatter};
+\draw[msg] (\L,-5.65) -- node[above] {gửi nửa sau của $g_0$ ($M/2$ byte); rank 1 cộng vào nửa sau của $g_1$} (\R,-5.65);
+\draw[msg] (\R,-6.25) -- node[above] {gửi nửa đầu của $g_1$ ($M/2$ byte); rank 0 cộng vào nửa đầu của $g_0$} (\L,-6.25);
+\node[ttl, text=blue!70!black, anchor=west] at (-2.35,-7.72) {All-Gather};
+\draw[msg] (\L,-7.45) -- node[above] {gửi nửa đầu đã cộng xong} (\R,-7.45);
+\draw[msg] (\R,-8.0) -- node[above] {gửi nửa sau đã cộng xong} (\L,-8.0);
+\node[act] at (\L,-8.85) {$\bar g = (g_0 + g_1)/2$};
+\node[act] at (\R,-8.85) {$\bar g = (g_0 + g_1)/2$};
+\node[act] at (\L,-9.85) {Adam cập nhật trọng số $\theta$};
+\node[act] at (\R,-9.85) {Adam cập nhật trọng số $\theta$};
+\node[text=black!60, align=center] at (4.8,-9.35) {cùng $\bar g$ $\Rightarrow$ cùng $\theta$ ở hai máy};
+% ---------- cuoi epoch ----------
+\draw[black!50, thick, densely dotted] (-2.4,-10.5) -- (12.0,-10.5);
+\node[ttl, anchor=west] at (-2.4,-10.85) {Cuối mỗi epoch};
+\draw[msg, <->] (\L,-11.55) -- node[above] {All-Reduce tổng loss huấn luyện} (\R,-11.55);
+\node[act, minimum height=1.2cm] at (\L,-12.6) {Đánh giá nửa tập validation (17.534 mẫu)};
+\node[wait, minimum height=1.2cm] at (\R,-12.6) {Đánh giá nửa còn lại (17.534 mẫu)};
+\draw[very thick, red!70!black] (-2.4,-13.5) -- (12.0,-13.5);
+\node[font=\footnotesize\bfseries, text=red!70!black] at (4.8,-13.8) {All-Reduce ma trận nhầm lẫn; rank 0 tính macro-F1, lưu checkpoint nếu tốt hơn};
+\node[text=black!60, align=left, anchor=north west, text width=14.2cm] at (-2.4,-14.15) {Sau epoch cuối: rank 0 nạp checkpoint tốt nhất, phát trọng số sang rank 1, hai rank cùng đánh giá tập test một lần; rank 0 ghi \code{results.json}, \code{history.csv}, \code{best.pt}, \code{training.log}.};
+\end{tikzpicture}
+\caption{Luồng xử lý giữa hai node: một bước huấn luyện (trên) và phần việc cuối mỗi epoch (dưới). $M \approx 1{,}09$~MB là kích thước gradient; với hai máy, mỗi máy gửi $M/2$ byte ở mỗi pha, tổng cộng $M$ byte mỗi bước. Trong thực tế hai chiều gửi ở mỗi pha diễn ra đồng thời.}\label{fig:sequence}
+\end{figure}

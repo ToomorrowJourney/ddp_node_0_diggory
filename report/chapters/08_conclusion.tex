@@ -1,0 +1,38 @@
+\chapter{Kết luận}\label{chap:conclusion}
+
+\section{Kết quả đạt được}
+Nhóm đã hoàn thành đầy đủ hai nhóm mục tiêu đặt ra ở Chương~\ref{chap:intro} trên chính cặp máy ảo AWS EC2 trong phạm vi gói Free plan:
+\begin{itemize}
+    \item \textbf{Hạ tầng AWS an toàn và tối ưu chi phí:} dựng và vận hành ổn định hai máy ảo EC2 \code{m7i-flex.large} (2~vCPU, 8~GiB RAM/máy) tại Region Sydney cùng subnet, mở rộng sống ổ EBS của \code{ddp-node-0} từ 20~GiB lên 30~GiB cho cụm Docker. Security Group \code{ddp-workers} chỉ mở SSH (\code{/32}) cho IP từng thành viên và mở lưu lượng nội bộ giữa hai máy; mỗi thành viên có tài khoản Linux và khóa ED25519 riêng.
+    \item \textbf{Huấn luyện phân tán DDP và kiểm định 3 seed trên 1--4 vCPU:} triển khai thành công PyTorch DDP (backend Gloo) với kịch bản tự xác định rank theo hostname, hoàn thành bộ so sánh 10 cấu hình (\code{suite01}) và bộ kiểm định đa seed (3 seed 42, 43, 44 trên 4 cấu hình 1--4~vCPU). Kết quả khẳng định chất lượng phân loại của DDP tương đương huấn luyện một máy (chênh \code{Val Macro-F1} chỉ $0{,}0018 < \text{std } 0{,}0083$), trong khi thời gian 8 epoch đi ngang quanh $28{,}36$--$28{,}73$~s (speedup $1{,}00 \pm 0{,}01\times$ ở 4~vCPU). Checkpoint Web Demo \code{cmp\_suite01\_r2\_stratified/best.pt} đạt \textbf{Accuracy 71,42\%}, \textbf{Macro-F1 0,4576} và \textbf{Rare Macro-F1 0,1412} trên toàn bộ 82.332 mẫu tập test chính thức chỉ trong \textbf{0,42~s} trên CPU.
+    \item \textbf{Kiến trúc Cloud-Native 8 container và kiểm thử tải lớn:} tái kiến trúc thành công dịch vụ suy luận thành cụm phi trạng thái gồm 8 container Docker trên 2 máy (Nginx \code{least\_conn} tách hai cổng \code{:8001}/\code{:8002}, Redis~7 Stateless + Pub/Sub SSE, Mosquitto MQTT + \code{mqtt-bridge}, 4 bản sao suy luận và tính năng \textit{Import New Dataset (.csv)} suy luận theo lô). Toàn bộ bộ kiểm thử tự động vượt qua 100\% (\textbf{42 passed pytest} và \textbf{JS smoke test PASS}). Kiểm thử tải Locust ở 100, 300 và 500 người dùng đồng thời (tổng \textbf{82.772 yêu cầu}) chứng minh cụm \code{CLUSTER} tăng thông lượng \textbf{1,89$\times$--1,95$\times$} ($139{,}38 \rightarrow 271{,}21$~RPS ở 500 users; hiệu suất mở rộng \textbf{97,5\%}), giảm \textbf{37,9\%--52,3\%} độ trễ p95 và đạt tỷ lệ lỗi \textbf{0,00\%}.
+    \item \textbf{Hoạch định năng lực sản xuất và kiểm soát chi phí:} xây dựng kiến trúc tham chiếu AWS Production Multi-AZ loại bỏ SPOF và bảng định cỡ chi tiết cho 1.000--5.000 người dùng từ mốc 95~RPS/nút; đồng thời kiểm soát chi phí thực tế trong gói 100~USD Free plan (mỗi lượt train 8 epoch tốn 0,0009--0,0017~USD, luôn Stop máy sau buổi làm việc).
+\end{itemize}
+
+Tổng hợp câu trả lời cho hai câu hỏi nghiên cứu ở Chương~\ref{chap:intro}: trên cùng một cặp máy ảo EC2 \code{m7i-flex.large}, \textbf{huấn luyện phân tán DDP cho mô hình MLP nhỏ bị giới hạn bởi chi phí truyền thông và cố định mỗi bước (1,00$\times$)}, nơi tăng batch lên 512 (giảm 33,5\% thời gian) hiệu quả hơn thêm nút; trái lại, \textbf{phục vụ suy luận Cloud-Native sau khi tách trạng thái sang Redis đạt mở rộng ngang gần tuyến tính (1,95$\times$, 0\% lỗi)}. Sự tương phản này minh họa trực tiếp Định luật Amdahl trong thực tiễn thiết kế hệ thống đám mây.
+
+\section{Hạn chế}
+\begin{itemize}
+    \item \textbf{Giới hạn phần cứng CPU của Free plan:} chưa có máy GPU nên chưa đánh giá được backend NCCL và chế độ huấn luyện có tỷ lệ tính toán lớn hơn nhiều so với truyền thông; chỉ đo ở quy mô 1--2 máy trong VPC mặc định, chưa dùng Cluster Placement Group.
+    \item \textbf{Điểm lỗi đơn (SPOF) ở tầng điều phối của cụm 2 nút:} trong triển khai thực tế hiện tại, \code{nginx-lb}, \code{ids-redis} và \code{ids-mosquitto} đang đặt tập trung trên \code{ddp-node-0} thay vì triển khai Multi-AZ độc lập.
+    \item \textbf{Tối ưu tầng máy chủ suy luận:} tuyến \path{/api/predict} vẫn dùng \code{http.server} chuẩn của Python để suy luận đơn mẫu từng yêu cầu, chưa tận dụng hết tốc độ suy luận lô ($\approx 195.000$~mẫu/s trên CPU) bằng ONNX Runtime hay dynamic micro-batching.
+    \item \textbf{Đặc thù dữ liệu và mô hình:} mô hình MLP nhỏ (272.970 tham số) nên thời gian huấn luyện mỗi lượt ngắn; tập test chính thức của UNSW-NB15 có độ lệch phân phối với tập train (và có dòng trùng đặc trưng) nên macro-F1 trên test thấp hơn validation (0,46--0,48 so với 0,58); các lượt SGD/Local SGD dùng learning rate 0,01 không momentum nên chưa học được lớp hiếm sau 8 epoch.
+\end{itemize}
+
+\section{Khó khăn và bài học kinh nghiệm}
+\begin{itemize}
+    \item \textbf{Đăng ký tài khoản và vận hành chi phí AWS:} luồng xác minh thẻ gặp lỗi \code{880104}, phải chuyển sang luồng không cần thẻ (tự gán Region Sydney). Máy vẫn bị tính 0,1247~USD/giờ/máy ($\approx 6$~USD/ngày cho 2 máy) khi để Running; bài học là luôn \textbf{Stop} máy sau buổi làm việc, tránh nhầm sang \textbf{Terminate} và kiểm tra dung lượng đĩa/credit định kỳ.
+    \item \textbf{Quản lý IP động và bảo mật SSH:} IP laptop và IP công khai EC2 đổi sau mỗi lần Stop/Start là nguyên nhân chính gây SSH timeout; bài học là tách bước kiểm tra cổng khỏi kiểm tra xác thực, không bao giờ mở SSH \code{0.0.0.0/0} và cấp khóa ED25519 riêng từng thành viên.
+    \item \textbf{Đồng bộ môi trường và chống xung đột cổng DDP:} tài khoản không có \code{sudo} cần cài \code{pip} bằng \code{get-pip.py} và dùng PyTorch CPU-only; đồng bộ mã/dữ liệu bằng \code{rsync} qua IP nội bộ và cấp cổng rendezvous riêng tránh lỗi \code{EADDRINUSE}.
+    \item \textbf{Ghim số luồng OpenMP khi chạy đa container:} chạy hai container PyTorch trên cùng một máy ảo 2~vCPU mà không đặt \code{OMP\_NUM\_THREADS=1}, \code{MKL\_NUM\_THREADS=1}, \code{OPENBLAS\_NUM\_THREADS=1} sẽ gây tranh chấp CPU và suy giảm thông lượng; ghim cố định 1 luồng/container giúp giữ độ trễ ổn định dưới đỉnh 500 users.
+    \item \textbf{Giữ nguyên inode bind-mount khi đổi nóng Nginx:} khi dùng \code{docker compose} mount tệp cấu hình đơn lẻ (\path{nginx.active.conf}), lệnh \code{mv} làm thay đổi inode khiến \code{nginx -s reload} bên trong container vẫn đọc bản cũ; ghi đè tại chỗ bằng \code{cat "\$SRC" > "\$DST"} trong \path{switch_nginx.sh} giải quyết triệt để vấn đề này.
+    \item \textbf{Tách ranh giới cổng \code{:8001}/\code{:8002} và cờ \code{ALLOW\_WEB\_IMPORT=1}:} kết hợp phân tách cổng Web/Ingest với biến môi trường mở riêng tuyến Import CSV trong Docker cho phép người dùng tải tập dữ liệu mới trực tiếp từ trình duyệt mà không để lộ Bearer token trong cấu hình Nginx hay mã JavaScript.
+\end{itemize}
+
+\section{Hướng phát triển}
+\begin{itemize}
+    \item \textbf{Triển khai hạ tầng AWS Managed Multi-AZ bằng Terraform:} hiện thực hóa kiến trúc ở Mục~\ref{sec:aws-production} (Route~53 + WAF + ALB + ECS Auto Scaling Group trong Private Subnets + AWS IoT Core/MSK + ElastiCache Redis Multi-AZ + S3 + IAM Role + EC2 Spot 70\%) nhằm loại bỏ hoàn toàn SPOF và tự động hóa triển khai.
+    \item \textbf{Nâng cấp tầng runtime suy luận:} chuyển dịch vụ API sang \textbf{FastAPI}, \textbf{Uvicorn/Gunicorn} kết hợp \textbf{ONNX Runtime} và gom lô động (dynamic micro-batching 8--32 mẫu trong cửa sổ 5~ms) để tăng năng lực xử lý lên 3--5$\times$ trên mỗi vCPU.
+    \item \textbf{Mở rộng bài toán huấn luyện DDP quy mô lớn:} huấn luyện trên bản raw đầy đủ khoảng 2,54 triệu dòng của UNSW-NB15 với mô hình sâu hơn trên các máy GPU dùng backend NCCL, đặt trong Cluster Placement Group (4--8 nút) và kết hợp Local SGD có momentum để kiểm chứng vùng compute-bound của DDP.
+    \item \textbf{Mở rộng Học liên kết đa máy:} nâng cấp \path{unsw/federated.py} (hiện mô phỏng một tiến trình) sang Flower Federated Learning chạy thật trên nhiều nút mạng để so sánh bài toán bảo toàn quyền riêng tư dữ liệu với DDP tập trung.
+\end{itemize}

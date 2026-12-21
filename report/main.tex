@@ -1,0 +1,42 @@
+% ============================================================
+%  Bao cao: Huan luyen phan tan mo hinh phat hien tan cong mang
+%           bang PyTorch DDP tren AWS EC2
+%  Bien dich: latexmk -xelatex main.tex   (Overleaf: Menu > Compiler = XeLaTeX)
+% ============================================================
+\documentclass[12pt,a4paper,oneside]{report}
+\input{preamble}
+
+\begin{document}
+
+\input{front/cover}
+
+\pagenumbering{roman}
+\tableofcontents
+\listoftables
+\listoffigures
+\input{front/contribution}
+
+\cleardoublepage
+\pagenumbering{arabic}
+\input{chapters/01_introduction}
+\input{chapters/02_background}
+\input{chapters/03_data_model}
+\input{chapters/04_architecture}
+\input{chapters/05_deployment}
+\input{chapters/06_experiments}
+\input{chapters/07_cloud_native}
+\input{chapters/07_ai_usage}
+\input{chapters/08_conclusion}
+
+\appendix
+\input{appendix/a_reproduce}
+\input{appendix/b_config}
+\input{appendix/c_results}
+
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

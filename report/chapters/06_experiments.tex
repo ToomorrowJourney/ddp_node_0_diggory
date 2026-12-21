@@ -1,0 +1,180 @@
+\chapter{Thực nghiệm và đánh giá}\label{chap:experiments}
+
+\section{Thiết kế thí nghiệm}\label{sec:exp-design}
+Mọi lượt chạy dùng cùng dữ liệu đã tiền xử lý (seed 42, Chương~\ref{chap:data}; riêng lượt \code{r2\_split43} dùng phép chia seed 43), cùng mô hình MLP, 8 epoch, và chạy tuần tự từng lượt một trên hai máy \code{m7i-flex.large} (2 vCPU, 8 GiB RAM, không có GPU) với backend Gloo. Nhóm chạy cả bộ 10 lượt bằng script \code{run\_all\_comparisons.sh} (Chương~\ref{chap:deployment}) trong ngày 07/12/2026. Bảng~\ref{tab:runs} liệt kê các lượt chạy. Mỗi lượt chỉ khác lượt đối chứng ở một yếu tố, nên có thể đọc riêng tác động của từng yếu tố.
+
+\begin{table}[H]
+\centering
+\caption{Mười lượt chạy của bộ so sánh \code{suite01}}\label{tab:runs}
+\small
+\begin{tabularx}{\linewidth}{|l|c|X|}
+\hline
+\textbf{Tên lượt} & \textbf{Số máy} & \textbf{Khác với lượt đối chứng DDP ở điểm nào} \\ \hline
+\code{r1\_a025} & 1 & Mốc một tiến trình, 2 luồng CPU trên \code{ddp-node-0} \\ \hline
+\code{r2\_a025} & 2 & \textbf{Lượt đối chứng DDP}: Adam, $\alpha = 0{,}25$, batch toàn cục 256, xáo trộn ngẫu nhiên \\ \hline
+\code{r2\_a050}, \code{r2\_a075} & 2 & Trọng số lớp $\alpha = 0{,}50$ và $0{,}75$ \\ \hline
+\code{r2\_b512} & 2 & Batch toàn cục 512 \\ \hline
+\code{r2\_stratified} & 2 & Tạo batch phân tầng: mẫu của mỗi lớp được rải đều suốt epoch thay vì xáo trộn ngẫu nhiên \\ \hline
+\code{r2\_split43} & 2 & Chia train/validation và khởi tạo với seed 43 \\ \hline
+\code{update\_grad1} & 2 & SGD không momentum, learning rate 0,01, đồng bộ gradient mỗi bước \\ \hline
+\code{update\_model4}, \code{update\_model8} & 2 & Như \code{update\_grad1} nhưng dùng \textit{Local SGD}: mỗi máy tự cập nhật 4 hoặc 8 bước rồi mới lấy trung bình trọng số \\ \hline
+\end{tabularx}
+\end{table}
+
+Một số điểm cần lưu ý khi đọc kết quả:
+\begin{itemize}
+  \item \textbf{Cùng tổng số luồng CPU.} Mốc một máy chạy một tiến trình với 2 luồng CPU, dùng cả 2 vCPU của \code{ddp-node-0}. Cấu hình hai máy chạy mỗi máy một tiến trình với 1 luồng, tổng cộng cũng là 2 luồng. Như vậy hai cấu hình có \textbf{cùng năng lực tính toán}, và phép so sánh trả lời câu hỏi: dùng 2 luồng CPU chia qua hai máy (phải trao đổi gradient qua mạng) có nhanh hơn dùng 2 luồng trên một máy hay không. Phép so sánh này không cho thấy lợi ích của việc \emph{thêm} tài nguyên tính toán.
+  \item \textbf{Thời gian.} \code{training\_wall\_seconds} là thời gian của vòng 8 epoch trên rank~0, gồm cả huấn luyện, đánh giá validation và lưu checkpoint, không gồm thời gian khởi tạo và nạp dữ liệu (khoảng 1,2~s ở mọi lượt). File \code{history.csv} còn ghi riêng thời gian huấn luyện và thời gian validation của từng epoch. Thông lượng là trung vị số mẫu huấn luyện xử lý mỗi giây qua 8 epoch.
+  \item \textbf{Chất lượng.} Các chỉ số trong Mục~\ref{sec:time} và~\ref{sec:quality-val} đo trên tập validation, tại epoch có macro-F1 validation cao nhất. Tập test chỉ được dùng ở Mục~\ref{sec:quality-test}.
+  \item \textbf{Mỗi cấu hình chạy một lần.} Vì vậy các chênh lệch nhỏ về thời gian (dưới khoảng 1~s) và về macro-F1 (dưới khoảng 0,01) cần được đọc thận trọng. Lượt \code{r2\_split43} cho biết độ dao động khi chỉ đổi cách chia dữ liệu.
+\end{itemize}
+
+\section{Kết quả tổng hợp}
+Bảng~\ref{tab:suite} và Hình~\ref{fig:suite-overview} tổng hợp kết quả của 10 lượt, lấy từ file \code{comparison\_suite01.csv}.
+
+% Nguon: archive/distributed_training_starter/outputs/comparison_suite01.csv
+\begin{table}[H]
+\centering
+\caption{Kết quả trên tập validation của 10 lượt chạy}\label{tab:suite}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|l|c|c|c|c|r|r|}
+\hline
+\textbf{Lượt} & \textbf{Epoch chọn} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{F1 nhóm hiếm} & \textbf{Thời gian (s)} & \textbf{Mẫu/s} \\ \hline
+\code{r1\_a025} (1 máy) & 8 & \textbf{80,40\%} & 0,5815 & 0,3200 & 26,20 & 44.703 \\ \hline
+\code{r2\_a025} (đối chứng) & 8 & 80,05\% & 0,5746 & 0,3053 & 24,88 & 45.720 \\ \hline
+\code{r2\_a050} & 7 & 78,76\% & 0,5850 & \textbf{0,3273} & 25,22 & 45.173 \\ \hline
+\code{r2\_a075} & 6 & 76,19\% & 0,5454 & 0,2656 & 24,47 & 47.194 \\ \hline
+\code{r2\_b512} & 6 & 78,95\% & 0,5777 & 0,3161 & 16,55 & 70.588 \\ \hline
+\code{r2\_stratified} & 8 & 80,10\% & \textbf{0,5859} & 0,3259 & 25,21 & 45.341 \\ \hline
+\code{r2\_split43} & 7 & 79,88\% & 0,5674 & 0,2811 & 25,17 & 45.825 \\ \hline
+\code{update\_grad1} & 8 & 75,08\% & 0,3653 & 0,0000 & 17,43 & 67.918 \\ \hline
+\code{update\_model4} & 8 & 75,13\% & 0,3664 & 0,0000 & 13,72 & 87.246 \\ \hline
+\code{update\_model8} & 8 & 75,06\% & 0,3643 & 0,0000 & \textbf{12,77} & \textbf{93.629} \\ \hline
+\end{tabular}
+\end{table}
+
+\hinh[1.0]{results/ddp_suite01_overview.png}{Accuracy, macro-F1, F1 nhóm hiếm và thời gian của 10 lượt chạy (validation)}{fig:suite-overview}
+
+\section{Thời gian huấn luyện: một máy và hai máy}\label{sec:time}
+So sánh trực tiếp lượt \code{r1\_a025} (một máy) với \code{r2\_a025} (hai máy), hai lượt giống nhau ở mọi siêu tham số. Theo Công thức~\eqref{eq:speedup}, Bảng~\ref{tab:time} tính speedup cho toàn bộ vòng huấn luyện và cho riêng từng phần, dựa trên tổng thời gian 8 epoch ghi trong \code{history.csv}.
+
+% train_s va validation_s cong tu history.csv cua cmp_suite01_r1_a025 va cmp_suite01_r2_a025
+\begin{table}[H]
+\centering
+\caption{Thời gian 8 epoch của mốc một máy và DDP hai máy}\label{tab:time}
+\begin{tabular}{|l|r|r|c|}
+\hline
+\textbf{Phần đo} & \textbf{1 máy (s)} & \textbf{2 máy (s)} & \textbf{Speedup} \\ \hline
+Huấn luyện (tổng 8 epoch) & 24,73 & 24,08 & 1,03 \\ \hline
+Đánh giá validation (tổng 8 epoch) & 1,47 & 0,79 & 1,87 \\ \hline
+\textbf{Toàn bộ vòng huấn luyện} & \textbf{26,20} & \textbf{24,88} & \textbf{1,05} \\ \hline
+\end{tabular}
+\end{table}
+
+Với hai máy, thời gian giảm \textbf{5,1\%}, tương ứng speedup $S = 26{,}20 / 24{,}88 \approx 1{,}05$. Nếu tính hiệu suất theo số máy, $E = S/2 \approx 0{,}53$. Tuy nhiên, như đã nói ở Mục~\ref{sec:exp-design}, mốc một máy đã dùng cả 2 vCPU, nên con số này nên được hiểu là: \emph{với cùng 2 luồng CPU, chia việc ra hai máy nhanh hơn một chút so với chạy 2 luồng trên một máy}. Thông lượng tăng từ 44.703 lên 45.720 mẫu/s.
+
+Phần lớn mức giảm đến từ khâu đánh giá: mỗi máy chỉ đánh giá một nửa tập validation, phần này gần như không cần trao đổi gì ngoài một lần cộng ma trận nhầm lẫn, nên đạt speedup 1,87, gần mức lý tưởng 2. Phần huấn luyện, chiếm hơn 95\% thời gian, chỉ đạt speedup 1,03. Hai phép đo dưới đây giải thích vì sao.
+
+\paragraph{Chi phí cố định mỗi bước lớn hơn phần tính toán.} So sánh lượt batch 256 (548 bước mỗi epoch) với lượt batch 512 (274 bước mỗi epoch) trên hai máy. Hai lượt xử lý cùng số mẫu mỗi epoch, chỉ khác số bước. Lấy trung bình từ epoch 2 đến 8 (ở mọi lượt, epoch đầu nhanh hơn các epoch sau), một epoch mất 3,07~s với batch 256 và 1,97~s với batch 512. Nếu thời gian một epoch gồm một phần cố định cho mỗi bước và một phần tỷ lệ với số mẫu, ta có hệ:
+\[
+548\,a + R = 3{,}07, \qquad 274\,a + R = 1{,}97 \;\Rightarrow\; a \approx 4{,}0~\text{ms/bước}, \quad R \approx 0{,}88~\text{s/epoch}.
+\]
+Nghĩa là khoảng \textbf{70\%} thời gian một epoch ($548 \times 4{,}0~\text{ms} \approx 2{,}2$~s) là chi phí cố định của mỗi bước: All-Reduce gradient, bước cập nhật của Adam, và các thao tác của Python, PyTorch. Chỉ khoảng 30\% là phép tính forward, backward trên các mẫu, cũng là phần duy nhất được chia đôi khi thêm máy. Đây chính là tình huống Định luật Amdahl (Công thức~\eqref{eq:amdahl}) mô tả: phần không song song hóa được lớn, nên speedup bị chặn ở mức thấp.
+
+\paragraph{Ước tính chi phí của một lần All-Reduce.} Ba lượt SGD dùng cùng optimizer và chỉ khác số lần đồng bộ mỗi epoch: 548 lần (\code{update\_grad1}), 137 lần (\code{update\_model4}) và 69 lần (\code{update\_model8}). Thời gian huấn luyện trung bình một epoch lần lượt là 2,07~s, 1,61~s và 1,49~s. Bớt 411 lần đồng bộ tiết kiệm 0,46~s, bớt 479 lần tiết kiệm 0,58~s, tức mỗi lần All-Reduce khoảng vector 1,09~MB (272.970 số float32) mất khoảng \textbf{1,1--1,2~ms}. Với 548 bước mỗi epoch, riêng truyền thông chiếm khoảng 0,6~s, tức khoảng 20\% thời gian một epoch của lượt Adam. Phần tính toán tiết kiệm được nhờ chia đôi dữ liệu ($R \approx 0{,}88$~s là thời gian của \emph{một nửa} dữ liệu trên mỗi máy) vì vậy gần như bị chi phí truyền thông này bù lại.
+
+Tóm lại, với một MLP nhỏ (khoảng 273 nghìn tham số) trên CPU, mỗi bước tính toán quá ngắn so với chi phí đồng bộ và chi phí cố định khác, nên thêm máy chỉ mang lại lợi ích rất nhỏ. Lợi ích sẽ lớn hơn khi mỗi bước có nhiều phép tính hơn: mô hình lớn hơn, batch lớn hơn, hoặc dữ liệu nhiều hơn.
+
+\subsection{Kiểm định mở rộng DDP 3 seed trên 1--4 vCPU}\label{sec:multiseed}
+Phép so sánh \code{suite01} ở trên có hai điểm cần kiểm chứng sâu hơn: mỗi cấu hình chỉ chạy một lượt với một seed duy nhất, và chỉ đối chiếu cùng ngân sách 2 luồng CPU (\code{r1\_a025} với \code{r2\_a025}) nên chưa tách bạch tác động khi mở rộng thực sự từ 1 lên 4 vCPU. Nhóm bổ sung kịch bản \path{archive/distributed_training_starter/run_multiseed_scaling.sh} chạy lặp trên \textbf{3 seed độc lập (42, 43, 44)} với dữ liệu tiền xử lý cố định tại \path{experiments/ddp_multiseed_s{42,43,44}/data.npz} ($\alpha = 0{,}25$, batch toàn cục 256, 8 epoch, optimizer Adam). Trước khi đo, toàn bộ container Docker trên cả hai máy được tạm dừng để bảo đảm CPU sạch 100\%.
+
+Bốn cấu hình phân bổ tài nguyên được đo gồm: \code{r1\_t1} (1 máy $\times$ 1 luồng = 1 vCPU), \code{r1\_t2} (1 máy $\times$ 2 luồng = 2 vCPU), \code{r2\_t1} (2 máy $\times$ 1 luồng = 2 vCPU) và \code{r2\_t2} (2 máy $\times$ 2 luồng = 4 vCPU). Bảng~\ref{tab:multiseed} và Hình~\ref{fig:multiseed} tổng hợp giá trị trung bình và độ lệch chuẩn ($\text{mean} \pm \text{std}$, $n = 3$) trích trực tiếp từ tệp \path{multiseed_scaling_summary.csv} (12 lượt chạy chi tiết lưu trong \path{multiseed_scaling_runs.csv}).
+
+% Nguon: archive/distributed_training_starter/outputs/multiseed_scaling_summary.csv
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm định mở rộng DDP 3 seed (42, 43, 44; $\alpha = 0{,}25$, batch 256, 8 epoch) trên 1--4 vCPU ($\text{mean} \pm \text{std}$)}\label{tab:multiseed}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|r|c|c|c|}
+\hline
+\textbf{Cấu hình} & \textbf{Tổng} & \textbf{Thời gian} & \textbf{Speedup} & \textbf{Speedup} & \textbf{Thông lượng} & \textbf{Val Acc} & \textbf{Val} & \textbf{Rare} \\
+(ranks $\times$ threads) & \textbf{vCPU} & \textbf{8 epoch (s)} & \textbf{vs \code{r1\_t1}} & \textbf{vs \code{r1\_t2}} & \textbf{(mẫu/s)} & \textbf{(\%)} & \textbf{Macro-F1} & \textbf{Macro-F1} \\ \hline
+\code{r1\_t1} ($1\times 1$) & 1 & $28{,}36 \pm 0{,}26$ & $1{,}00 \pm 0{,}00\times$ & $1{,}01 \pm 0{,}03\times$ & $41.599 \pm 714$ & $80{,}65 \pm 0{,}25$ & $0{,}5720 \pm 0{,}0083$ & $0{,}3110 \pm 0{,}0169$ \\ \hline
+\code{r1\_t2} ($1\times 2$) & 2 & $28{,}73 \pm 1{,}17$ & $0{,}99 \pm 0{,}03\times$ & $1{,}00 \pm 0{,}00\times$ & $41.106 \pm 1.730$ & $80{,}65 \pm 0{,}25$ & $0{,}5720 \pm 0{,}0083$ & $0{,}3110 \pm 0{,}0169$ \\ \hline
+\code{r2\_t1} ($2\times 1$) & 2 & $28{,}61 \pm 0{,}62$ & $0{,}99 \pm 0{,}02\times$ & $1{,}00 \pm 0{,}03\times$ & $39.788 \pm 925$ & $80{,}37 \pm 0{,}71$ & $0{,}5702 \pm 0{,}0039$ & $0{,}2978 \pm 0{,}0145$ \\ \hline
+\code{r2\_t2} ($2\times 2$) & 4 & $28{,}51 \pm 0{,}56$ & \textbf{1,00 $\pm$ 0,01$\times$} & $1{,}01 \pm 0{,}03\times$ & $39.833 \pm 913$ & $80{,}37 \pm 0{,}71$ & $0{,}5702 \pm 0{,}0039$ & $0{,}2978 \pm 0{,}0145$ \\ \hline
+\end{tabular}%
+}
+\end{table}
+
+\hinh[1.0]{results/ddp_multiseed_scaling_300dpi.png}{Kết quả kiểm định mở rộng DDP qua 3 seed (42, 43, 44) trên 4 cấu hình tài nguyên 1--4 vCPU: thời gian 8 epoch và speedup (trái), thông lượng huấn luyện (giữa) và chất lượng validation trung bình kèm độ lệch chuẩn (phải)}{fig:multiseed}
+
+Phép đo đa seed khẳng định chắc chắn ba kết luận: (1) Ngay cả khi tăng gấp 4 lần tổng vCPU từ \code{r1\_t1} (1 vCPU) lên \code{r2\_t2} (4 vCPU), thời gian huấn luyện vẫn đi ngang trong khoảng $28{,}36$--$28{,}73$~s (speedup $1{,}00 \pm 0{,}01\times$), do mỗi micro-batch 128 mẫu trên MLP nhỏ bị chi phối bởi overhead điều phối luồng OpenMP và 548 lần đồng bộ Gloo/epoch; (2) Chất lượng giữa một máy ($0{,}5720 \pm 0{,}0083$) và hai máy ($0{,}5702 \pm 0{,}0039$) tương đương về mặt thống kê vì độ lệch $0{,}0018$ nhỏ hơn nhiều so với độ lệch chuẩn giữa các seed; và (3) Mức chênh $1{,}3$~s ở lượt đơn lẻ trong \code{suite01} nằm trong biên dao động máy ảo, cho thấy vai trò thiết yếu của kiểm định đa seed.
+
+\section{Ảnh hưởng của các lựa chọn huấn luyện}
+\paragraph{Batch toàn cục 512.} Lượt \code{r2\_b512} giảm thời gian từ 24,88~s xuống 16,55~s (giảm 33,5\%) vì số bước, và do đó số lần All-Reduce, giảm một nửa. Macro-F1 validation là 0,5777, không thấp hơn lượt đối chứng (0,5746). Đây là cách tăng tốc hiệu quả nhất trong bộ thí nghiệm khi chi phí mỗi bước lớn; đổi lại, cùng số epoch thì mô hình được cập nhật ít lần hơn, và với dữ liệu khác có thể cần tăng learning rate hoặc số epoch.
+
+\paragraph{Local SGD.} Ba lượt SGD cho chất lượng gần như trùng nhau (macro-F1 0,3643--0,3664, loss huấn luyện mỗi epoch giống nhau tới ba chữ số thập phân), trong khi Local SGD 8 bước nhanh hơn đồng bộ mỗi bước 27\% (12,77~s so với 17,43~s). Kết quả trùng nhau là hợp lý: với SGD không momentum và learning rate nhỏ, hai bản sao chỉ lệch nhau rất ít sau vài bước, nên lấy trung bình trọng số sau 4 hoặc 8 bước cho gần như cùng kết quả với lấy trung bình gradient ở mọi bước. Tuy nhiên, cả ba lượt SGD đều \textbf{chưa học được} các lớp hiếm sau 8 epoch: F1 nhóm hiếm bằng 0 và macro-F1 chỉ khoảng 0,365, thấp hơn nhiều so với Adam. Vì vậy Local SGD cho thấy tiềm năng giảm truyền thông, nhưng muốn dùng thực tế cần thêm momentum, learning rate lớn hơn hoặc nhiều epoch hơn. Lượt SGD cũng nhanh hơn lượt Adam (17,43~s so với 24,88~s), cho thấy bước cập nhật của Adam là một phần đáng kể của chi phí cố định mỗi bước.
+
+\section{Chất lượng phân loại trên validation}\label{sec:quality-val}
+\paragraph{Một máy và hai máy.} Hai máy cho macro-F1 0,5746, thấp hơn mốc một máy (0,5815) 0,0069; accuracy thấp hơn 0,35 điểm phần trăm. Về lý thuyết, DDP với cùng batch toàn cục thực hiện cùng phép cập nhật như một máy (Mục~\ref{sec:parallelism}); thực tế, loss huấn luyện của hai lượt trùng nhau tới ba chữ số thập phân ở cả 8 epoch. Chênh lệch nhỏ ở cuối đến từ sai số làm tròn số thực khi cộng gradient theo thứ tự khác nhau, tích lũy qua 4.384 bước. Mức chênh này nhỏ hơn mức dao động khi chỉ đổi cách chia dữ liệu (lượt \code{split43} thấp hơn đối chứng 0,0072), nên có thể coi chất lượng của hai cấu hình là \textbf{tương đương}.
+
+Nhóm còn quan sát được rằng quá trình huấn luyện là \textbf{tất định}: lượt DDP $\alpha = 0{,}50$ chạy ba lần (hai tiến trình trên cùng một máy trong lần chạy thử, lượt \code{two\_nodes\_official\_s42\_a050} và lượt \code{r2\_a050} trên hai máy) cho kết quả validation giống hệt nhau ở mọi chữ số (accuracy 0,787584, macro-F1 0,584982). Tương tự, mốc một máy và DDP $\alpha = 0{,}25$ ở lần chạy thử cũng trùng hoàn toàn với hai lượt tương ứng trong \code{suite01}. Việc đặt hai rank trên hai máy khác nhau, giao tiếp qua mạng, không làm thay đổi kết quả tính toán.
+
+\paragraph{Trọng số lớp.} Tăng $\alpha$ từ 0,25 lên 0,50 làm F1 nhóm hiếm tăng từ 0,3053 lên 0,3273 và macro-F1 tăng từ 0,5746 lên 0,5850, đổi lại accuracy giảm 1,3 điểm phần trăm, vì mô hình đoán lớp hiếm nhiều hơn và đoán sai một số mẫu của các lớp đông. Tăng tiếp lên $\alpha = 0{,}75$ làm mọi chỉ số đều giảm: trọng số lớp Worms lúc này gấp gần 100 lần lớp Normal (Bảng~\ref{tab:class-weight}), khiến huấn luyện kém ổn định. Theo macro-F1 validation, $\alpha = 0{,}50$ được chọn cho lượt đánh giá trên tập test.
+
+\paragraph{Batch phân tầng.} Lượt \code{r2\_stratified} có macro-F1 cao nhất (0,5859) với accuracy gần như không đổi (80,10\%). Khi xáo trộn ngẫu nhiên, mẫu của các lớp rất hiếm như Worms (104 mẫu) có thể dồn vào một vài đoạn của epoch; rải đều chúng giúp mô hình gặp lớp hiếm đều đặn hơn. Mức cải thiện khoảng 0,01 vẫn nằm trong mức dao động giữa các lần chia dữ liệu, nên cần chạy thêm seed để khẳng định.
+
+\paragraph{Từng lớp.} Hình~\ref{fig:per-class} và~\ref{fig:confusion} cho thấy cả ba cấu hình được so sánh có cùng điểm mạnh, điểm yếu. Generic (F1 khoảng 0,99), Normal (khoảng 0,90) và Reconnaissance (khoảng 0,81) được nhận ra tốt. Analysis và Backdoor là hai lớp khó nhất: khoảng 75--86\% mẫu của chúng bị đoán thành DoS hoặc Exploits. DoS và Exploits cũng nhầm lẫn với nhau nhiều. Đây là các loại tấn công có đặc trưng luồng mạng gần giống nhau, nên một MLP chỉ dựa trên đặc trưng luồng khó tách biệt.
+
+\hinh[1.0]{results/ddp_suite01_per_class.png}{F1 từng lớp và số mẫu lớp hiếm bị bỏ sót trên validation: mốc một máy, DDP đối chứng và DDP batch phân tầng}{fig:per-class}
+\hinh[1.0]{results/ddp_suite01_confusion.png}{Ma trận nhầm lẫn trên validation của ba cấu hình ở Hình~\ref{fig:per-class}}{fig:confusion}
+
+\section{Chất lượng phân loại trên tập test}\label{sec:quality-test}
+Các lượt trong \code{suite01} ban đầu chỉ đánh giá trên validation. Kết quả test trong Bảng~\ref{tab:test} tổng hợp từ ba nguồn: lượt \code{two\_nodes\_official\_s42\_a050} (DDP hai máy, $\alpha = 0{,}50$, có bật đánh giá test), checkpoint của lần chạy thử trước đó cho mốc một máy và DDP $\alpha = 0{,}25$, và phép đánh giá chính thức đúng một lần cho checkpoint Web Demo \code{cmp\_suite01\_r2\_stratified/best.pt} (epoch~8, SHA-256 \code{0c09a92e3a3b31ef}) bằng kịch bản \path{archive/distributed_training_starter/eval_checkpoint.py}. Như đã nêu ở Mục~\ref{sec:quality-val}, các checkpoint này cho kết quả validation khớp hoàn toàn với lượt tương ứng trong \code{suite01}.
+
+% Nguon: outputs/two_nodes_official_s42_a050/results.json, official_seed42, cmp_suite01_r2_stratified/heldout_test.json
+\begin{table}[H]
+\centering
+\caption{Kết quả trên tập test chính thức (82.332 mẫu), mỗi checkpoint đánh giá một lần}\label{tab:test}
+\small
+\begin{tabularx}{\linewidth}{|X|c|c|c|}
+\hline
+\textbf{Cấu hình} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{F1 nhóm hiếm} \\ \hline
+1 máy, $\alpha = 0{,}25$ & 71,37\% & 0,4517 & 0,1324 \\ \hline
+2 máy, $\alpha = 0{,}25$ & 70,60\% & 0,4462 & 0,1230 \\ \hline
+2 máy, batch phân tầng (\code{r2\_stratified} -- Web Demo) & \textbf{71,42\%} & 0,4576 & 0,1412 \\ \hline
+2 máy, $\alpha = 0{,}50$ (cấu hình chọn theo \code{suite01}) & 69,67\% & \textbf{0,4796} & \textbf{0,1806} \\ \hline
+\end{tabularx}
+\end{table}
+
+Trên tập test, cấu hình \code{r2\_a050} đạt macro-F1 cao nhất (0,4796) nhờ ưu tiên mạnh lớp hiếm (recall Worms 59\%, Shellcode 79\%), đổi lại accuracy giảm còn 69,67\%. Trong khi đó, checkpoint \textbf{\code{r2\_stratified}} đạt \textbf{Val Macro-F1 cao nhất trong \code{suite01} (0,5859)}, đồng thời đạt \textbf{Test Accuracy cao nhất (71,42\%)} và vượt cả hai mốc cùng trọng số $\alpha = 0{,}25$ về cả Macro-F1 (0,4576) lẫn F1 nhóm hiếm (0,1412), với thời gian suy luận toàn bộ 82.332 mẫu trên CPU chỉ \textbf{0,42~s} (chi tiết 10 lớp trình bày tại Bảng~\ref{tab:app-test-webdemo}, Phụ lục~\ref{app:results}). Nhờ cân bằng tốt giữa độ chính xác tổng thể (giảm báo động giả trên lớp Normal) và khả năng bắt tấn công (Generic F1 0,9809; Reconnaissance F1 0,8222; Shellcode recall 84,66\%), nhóm chọn \code{cmp\_suite01\_r2\_stratified/best.pt} làm mô hình mặc định cho cụm phục vụ Cloud-Native ở Chương~\ref{chap:cloud-native}.
+
+Mọi chỉ số trên test đều thấp hơn so với validation (macro-F1 0,46--0,48 so với 0,58). Ma trận nhầm lẫn chỉ ra nguyên nhân chính đến từ sự khác biệt phân bố giữa file train và file test gốc: 9.967--12.384 trong 37.000 mẫu Normal bị dự đoán thành Fuzzers và lớp Analysis có recall bằng 0 (chủ yếu nhầm sang DoS/Exploits, nhưng 0/677 mẫu bị bỏ lọt thành Normal ở \code{r2\_stratified}). Kết luận về khả năng mở rộng DDP không bị ảnh hưởng vì mọi cấu hình đều chịu cùng độ lệch phân bố dữ liệu này.
+
+\section{Lưu lượng mạng}
+% Uoc tinh tu kich thuoc mo hinh; trainer khong do luu luong mang.
+Kích thước gradient mỗi bước là $M = 272.970 \times 4~\text{byte} \approx 1{,}09$~MB (float32). Bucket mặc định của DDP là 25~MB nên toàn bộ gradient nằm trong một bucket, tức một lần All-Reduce mỗi bước. Với $N = 2$, mỗi máy gửi (và nhận) $2\frac{N-1}{N}M = M$ byte mỗi bước. Mỗi epoch có $\lceil 140.273/256 \rceil = 548$ bước, nên lưu lượng mỗi máy khoảng $548 \times 1{,}09 \approx 598$~MB mỗi epoch, tức khoảng 4,8~GB cho 8 epoch. Lượng dữ liệu này đi trong khoảng 24~s, trung bình khoảng 0,2~GB/s, và theo ước tính ở Mục~\ref{sec:time} mỗi lần All-Reduce 1,09~MB mất khoảng 1,1--1,2~ms. Hai máy nằm trong cùng subnet và trao đổi qua IP nội bộ, nên mạng không phải điểm nghẽn chính; chi phí cố định của mỗi bước mới là yếu tố quyết định.
+
+\section{Chi phí đám mây}
+\begin{table}[H]
+\centering
+\caption{Chi phí ước tính cho một lượt huấn luyện 8 epoch}\label{tab:cost}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Cấu hình} & \textbf{Số máy} & \textbf{Giá/giờ/máy (USD)} & \textbf{Thời gian (s)} & \textbf{Chi phí (USD)} \\ \hline
+1 máy & 1 & 0,1247 & 26,20 & 0,00091 \\ \hline
+2 máy & 2 & 0,1247 & 24,88 & 0,00172 \\ \hline
+\end{tabular}
+\end{table}
+
+Giá mỗi máy mỗi giờ gồm giá On-Demand Linux của \code{m7i-flex.large} tại Sydney là 0,1197~USD (theo AWS Console lúc tạo máy) cộng 0,005~USD cho một địa chỉ IPv4 công khai; chưa tính ổ EBS \code{gp3} 20~GiB, vốn bị tính theo dung lượng kể cả khi máy đã Stop. Chi phí một lượt $=$ giá/giờ $\times$ số máy $\times$ thời gian chạy. Với cùng một lượt huấn luyện, hai máy chỉ nhanh hơn 5\% nhưng tốn gần \textbf{gấp đôi} (1,9 lần) chi phí, vì phải trả tiền cho hai máy trong gần cùng một khoảng thời gian.
+
+Chi phí của bản thân các lượt huấn luyện rất nhỏ (cả bộ 10 lượt chạy mất khoảng 4 phút). Phần lớn chi phí thực tế là thời gian máy ở trạng thái Running trong lúc cài đặt, viết mã và dò lỗi. Nếu để hai máy chạy liên tục thì mỗi ngày tốn khoảng $2 \times 0{,}1247 \times 24 \approx 6$~USD, tức hết 100~USD credit sau khoảng 16--17 ngày; vì vậy nhóm luôn Stop máy sau mỗi buổi làm việc.
+
+\section{Thảo luận}
+Trả lời câu hỏi chính thứ nhất ở Chương~\ref{chap:intro}: khi giữ nguyên mô hình, dữ liệu và batch toàn cục, huấn luyện trên hai máy EC2 bằng DDP cho \textbf{chất lượng phân loại tương đương một máy} (qua 3 seed, chênh lệch Val Macro-F1 chỉ $0{,}0018 < \text{std } 0{,}0083$), nhưng \textbf{không rút ngắn đáng kể thời gian chạy} ngay cả khi mở rộng từ 1 lên 4 vCPU ($28{,}36 \pm 0{,}26$~s so với $28{,}51 \pm 0{,}56$~s; speedup $1{,}00 \pm 0{,}01\times$), trong khi chi phí cho mỗi lượt huấn luyện tăng gần gấp đôi.
+
+Với bài toán huấn luyện MLP nhỏ (272.970 tham số) trên CPU, một máy là đủ: phần lớn thời gian mỗi bước ($\approx 70\%$) là chi phí cố định và đồng bộ gradient không chia được theo Định luật Amdahl. Huấn luyện phân tán chỉ có lợi khi phần tính toán mỗi bước lớn hơn nhiều so với chi phí đồng bộ (mô hình lớn hơn, bản raw 2,54 triệu dòng, hoặc dùng GPU + NCCL). Khi chi phí đồng bộ là điểm nghẽn, tăng batch toàn cục lên 512 (giảm 33,5\% thời gian) hiệu quả hơn rõ rệt so với thêm máy.
+
+Tuy nhiên, bức tranh mở rộng trên chính cặp máy ảo \code{m7i-flex.large} này sẽ hoàn toàn thay đổi khi chuyển từ bài toán \emph{huấn luyện đồng bộ chặt} sang bài toán \emph{phục vụ suy luận thời gian thực} cho nhiều cảm biến và người vận hành đồng thời. Chương~\ref{chap:cloud-native} trình bày quá trình tái kiến trúc mô hình \code{r2\_stratified} thành cụm Cloud-Native phi trạng thái và kiểm chứng khả năng mở rộng ngang dưới tải lớn.

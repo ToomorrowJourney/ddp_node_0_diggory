@@ -1,0 +1,62 @@
+% So do kien truc AWS Production Multi-AZ cho 1.000-5.000 users (ve bang TikZ).
+\begin{figure}[H]
+\centering
+\singlespacing
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    font=\small,
+    >={Stealth[length=2.2mm]},
+    usr/.style={draw=black!70, fill=gray!10, rounded corners=3pt, align=center, text width=2.9cm, inner sep=5pt, minimum height=1.35cm},
+    edge/.style={draw=orange!80!black, fill=orange!10, rounded corners=3pt, align=center, text width=3.4cm, inner sep=5pt, minimum height=1.35cm},
+    app/.style={draw=blue!70!black, fill=blue!7, rounded corners=3pt, align=center, text width=4.0cm, inner sep=5pt, minimum height=1.35cm},
+    data/.style={draw=green!55!black, fill=green!8, rounded corners=3pt, align=center, text width=3.7cm, inner sep=5pt, minimum height=1.35cm},
+    ops/.style={draw=purple!70!black, fill=purple!7, rounded corners=3pt, align=center, text width=4.0cm, inner sep=5pt, minimum height=1.25cm},
+    zone/.style={draw, dashed, thick, rounded corners=4pt, inner sep=11pt},
+    arr/.style={->, thick, blue!70!black},
+    darr/.style={<->, thick, green!55!black},
+]
+    % Cot 1: Nguoi dung va cam bien
+    \node[usr] (u1) at (0, 3.10) {\textbf{Web Users}\\ 1.000--5.000\\ Dashboard SSE / CSV};
+    \node[usr] (u2) at (0, 0.55) {\textbf{IoT / Sensors}\\ MQTT mTLS\\ Luồng mạng thực};
+
+    % Cot 2: Tang bien AWS (Public / Managed Edge)
+    \node[edge] (alb) at (4.5, 3.10) {\textbf{Route 53 + AWS WAF}\\ \textbf{ALB Multi-AZ}\\ HTTPS/TLS \& SSE};
+    \node[edge] (iot) at (4.5, 0.55) {\textbf{AWS IoT Core}\\ hoặc \textbf{Amazon MSK}\\ + \textbf{Amazon SQS}};
+
+    % Cot 3: Tang tinh toan Multi-AZ (Private Subnets)
+    \node[app] (az1) at (10.2, 3.10) {\textbf{AZ-a (Private Subnet)}\\ ECS / EC2 Replicas\\ ONNX / PyTorch MLP};
+    \node[app] (az2) at (10.2, 0.55) {\textbf{AZ-b (Private Subnet)}\\ ECS / EC2 Replicas\\ 30\% On-Demand + 70\% Spot};
+    \node[ops] (cw) at (10.2, -2.25) {\textbf{Amazon CloudWatch}\\ Target Tracking CPU 65--70\%\\ Cảnh báo p95 / 5xx};
+
+    % Cot 4: Du lieu quan ly & IaC
+    \node[data] (red) at (15.9, 3.10) {\textbf{ElastiCache Redis}\\ Multi-AZ Auto Failover\\ Pub/Sub + Read Replica};
+    \node[data] (s3) at (15.9, 0.55) {\textbf{Amazon S3}\\ Lưu CSV Import lâu dài\\ Model Checkpoints};
+    \node[ops, text width=3.7cm] (tf) at (15.9, -2.25) {\textbf{Terraform + IAM Role}\\ Hạ tầng dưới dạng mã (IaC)\\ Không khóa tĩnh, 0 SPOF};
+
+    % Khung VPC Multi-AZ va ASG
+    \begin{scope}[on background layer]
+        \node[zone, draw=cyan!75!black, fill=cyan!4, fit={(az1)(az2) ($(az1.north)+(0,0.60)$)}] (asg) {};
+        \node[draw=orange!70!black, very thick, rounded corners=5pt, inner sep=12pt, fit={(alb)(iot)(asg)(cw)(red)(s3)(tf) ($(asg.north)+(0,0.55)$)}] (aws) {};
+    \end{scope}
+    \node[anchor=north, font=\footnotesize\bfseries, text=cyan!60!black] at ($(asg.north)+(0,-0.08)$) {ECS / EC2 Auto Scaling (Multi-AZ)};
+    \node[anchor=north west, font=\footnotesize\bfseries, text=orange!75!black] at ($(aws.north west)+(0.15,-0.08)$) {AWS Production Architecture (Multi-AZ High Availability)};
+
+    % Ket noi
+    \draw[arr] (u1.east) -- (alb.west);
+    \draw[arr] (u2.east) -- (iot.west);
+
+    \coordinate (hub1) at (7.15, 3.10);
+    \draw[arr] (alb.east) -- (az1.west);
+    \draw[arr] (hub1) |- ($(az2.west)+(0,0.28)$);
+
+    \coordinate (hub2) at (7.15, 0.55);
+    \draw[->, thick, orange!80!black] (iot.east) -- (hub2) |- ($(az2.west)+(0,-0.28)$);
+
+    \coordinate (rhub) at (13.15, 3.10);
+    \draw[darr] (az1.east) -- (red.west);
+    \draw[darr] ($(az2.east)+(0,0.28)$) -| (rhub);
+    \draw[->, thick, green!55!black] ($(az2.east)+(0,-0.28)$) -- ($(s3.west)+(0,-0.28)$);
+    \draw[->, dashed, thick, purple!70!black] (cw.north) -- (asg.south);
+\end{tikzpicture}}
+\caption{Kiến trúc tham chiếu AWS Production Multi-AZ cho quy mô 1.000--5.000 người dùng và cảm biến đồng thời. Toàn bộ các nút biên và trạng thái đơn lẻ của \code{ddp-node-0} được thay thế bằng dịch vụ quản lý đa vùng sẵn sàng (ALB, ECS/ASG, AWS IoT Core/MSK, ElastiCache Multi-AZ và S3), loại bỏ hoàn toàn điểm lỗi đơn (SPOF).}\label{fig:aws-production-multiaz}
+\end{figure}

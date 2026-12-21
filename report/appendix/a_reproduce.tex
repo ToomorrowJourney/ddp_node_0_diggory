@@ -1,0 +1,77 @@
+\chapter{Hướng dẫn chạy lại và cấu trúc file nộp}\label{app:reproduce}
+
+\section{Cấu trúc mã nguồn}
+Kho mã nguồn của nhóm tổ chức đầy đủ cả hai giai đoạn: huấn luyện phân tán PyTorch DDP (Pha~1) và mở rộng cụm suy luận Cloud-Native, MQTT, Import CSV, kiểm thử tải Locust và bộ kiểm thử tự động (Pha~2). Mã nguồn~\ref{lst:tree} liệt kê các thư mục và tệp chính được sử dụng trong báo cáo này.
+\begin{lstlisting}[caption={Cấu trúc kho mã nguồn của dự án (\code{ddp\_node\_0\_diggory})},label={lst:tree}]
+ddp_node_0_diggory/
+|-- CSV Files/Training and Testing Sets/
+|   |-- UNSW_NB15_training-set.csv         # 175.341 dong
+|   `-- UNSW_NB15_testing-set.csv          # 82.332 dong
+|-- unsw/
+|   |-- data.py           # prepare: chia train/val, tien xu ly, class_weights
+|   |-- architecture.py   # do rong cac lop an (512, 256, 128, 64)
+|   |-- model.py          # dinh nghia MLP (272.970 tham so)
+|   |-- run.py            # CLI tao data.npz va preprocess.joblib
+|   `-- labels.json       # anh xa 10 lop attack_cat -> chi so
+|-- archive/distributed_training_starter/
+|   |-- src/
+|   |   |-- train_baseline.py      # trainer DDP, weighted loss, Local SGD
+|   |   |-- distributed.py         # khoi tao process group (Gloo/NCCL), DDP
+|   |   `-- logger.py              # ghi training.log
+|   |-- run_two_nodes.sh           # chay 1 luot DDP, tu chon rank theo hostname
+|   |-- run_all_comparisons.sh     # chay bo 10 luot suite01 va tong hop CSV
+|   |-- run_multiseed_scaling.sh   # kiem dinh DDP 3 seed (42,43,44) 1--4 vCPU
+|   |-- eval_checkpoint.py         # cham test 1 lan cho checkpoint Web Demo
+|   |-- web_demo.py                # API suy luan (RAM / Redis Stateless, Import CSV)
+|   |-- web_dashboard.html         # Web Dashboard SSE realtime + Import New Dataset
+|   |-- node_monitor.py            # cam bien phat luong (--transport http|mqtt)
+|   |-- mqtt_bridge.py             # cau noi Mosquitto (:1883) -> Nginx Ingest (:8002)
+|   |-- figures/                   # bieu do suite01 va ddp_multiseed_scaling.png
+|   `-- outputs/                   # ket qua tung luot chay va multiseed_scaling_*.csv
+|-- deploy/
+|   |-- Dockerfile.ids             # image PyTorch CPU-only + Redis + paho-mqtt
+|   |-- docker-compose.node0.yml   # 6 container Node 0 (Redis, MQTT, Nginx, Bridge, 2 API)
+|   |-- docker-compose.node1.yml   # 2 container Node 1 (ids-api-1a, ids-api-1b)
+|   |-- mosquitto.conf             # MQTT Broker noi bo cong 1883
+|   |-- nginx.{single,cluster,active}.conf  # LB least_conn tach cong :8001/:8002
+|   |-- switch_nginx.sh            # doi nong single/cluster giu nguyen inode
+|   |-- locustfile.py              # kich ban Load Test 70/20/10 (uuid4 chong dedup)
+|   |-- run_loadtest.sh            # chay headless 100/300/500 users
+|   |-- plot_results.py            # ve bieu do 300 DPI Load Test va DDP 3-seed
+|   `-- loadtest_results/loadtest_single_vs_cluster.png
+|-- tests/
+|   |-- test_web_demo.py           # 42 pytest (bao mat, dedup, X-Served-By, Import CSV)
+|   `-- web_dashboard_smoke.js     # kiem thu tu dong giao dien Web Dashboard
+|-- docs/
+|   |-- Report_Cloud_Computing_Final.pdf    # bao cao hoan chinh 9 chuong + 3 phu luc
+|   |-- SPEAKER_NOTES.md                    # kich ban loi thoai 13-14 phut & 5 cau Q&A
+|   `-- slides/slides_final_cloud_native.{tex,pdf}  # bo slide 18 chinh + 6 phu luc
+|-- report/                        # ma nguon LaTeX cua bao cao nay
+`-- requirements.txt
+\end{lstlisting}
+Dữ liệu tiền xử lý cho bộ \code{suite01} được đặt ở \path{/tmp/unsw-ddp-official/} trên mỗi máy (Mã nguồn~\ref{lst:prepare}). Riêng cho thí nghiệm DDP 3-seed (Mục~\ref{sec:multiseed}), dữ liệu được lưu bền vững tại \code{experiments/ddp\_multiseed\_s\{42,43,44\}/data.npz} (bị loại trừ khỏi Git vì kích thước lớn) và đồng bộ sang \code{ddp-node-1} bằng \code{rsync} để không bị mất khi khởi động lại máy ảo.
+
+\section{Các bước chạy lại}
+\begin{enumerate}\raggedright
+    \item \textbf{Dựng hạ tầng và cài môi trường:} dựng hai EC2 theo Chương~\ref{chap:deployment} và cài môi trường Python \code{.venv-ddp} (PyTorch \code{2.16.0+cpu}) cùng Docker và Docker Compose trên cả hai máy.
+    \item \textbf{Chuẩn bị dữ liệu và chạy bộ \code{suite01}:} chạy \code{prepare} trên \code{ddp-node-0} (Mã nguồn~\ref{lst:prepare}), chép sang \code{ddp-node-1} (Mã nguồn~\ref{lst:sync}), sau đó chạy đồng thời trên cả hai máy lệnh \code{bash archive/distributed\_training\_starter/run\_all\_comparisons.sh suite01}.
+    \item \textbf{Chạy kiểm định DDP 3-seed (1--4~vCPU) và chấm test Web Demo:} tạm dừng Docker trên cả hai máy để CPU sạch 100\%, chạy \code{bash archive/distributed\_training\_starter/run\_multiseed\_scaling.sh} trên cả hai nút để xuất \path{multiseed_scaling_summary.csv}; chạy \code{.venv-ddp/bin/python archive/distributed\_training\_starter/eval\_checkpoint.py} để tạo \path{cmp_suite01_r2_stratified/heldout_test.json}.
+    \item \textbf{Chạy bộ kiểm thử tự động:} trên \code{ddp-node-0}, chạy \code{.venv-ddp/bin/python -m pytest tests -v} (kỳ vọng \code{42 passed, 3 skipped}) và \code{node tests/web\_dashboard\_smoke.js} (kỳ vọng \code{PASS}).
+    \item \textbf{Khởi chạy cụm Cloud-Native 8 container:} đảm bảo \path{archive/distributed_training_starter/outputs/web_runtime/ingest.token} (48 ký tự, \code{chmod 600}) đã đồng bộ sang \code{ddp-node-1}; chạy \code{bash deploy/switch\_nginx.sh cluster} và \code{docker compose -f deploy/docker-compose.node0.yml up -d --build} trên Node~0, cùng \code{docker compose -f deploy/docker-compose.node1.yml up -d --build} trên Node~1.
+    \item \textbf{Chạy kiểm thử tải Locust và vẽ biểu đồ:} chuyển Nginx sang \code{single} rồi chạy \code{bash deploy/run\_loadtest.sh single} từ \code{ddp-node-1}; lặp lại với \code{cluster}, kéo thư mục \path{deploy/loadtest_results/} về Node~0 và chạy \code{.venv-ddp/bin/python deploy/plot\_results.py}.
+    \item \textbf{Kịch bản Live Demo 3 bước (3 phút):}
+    \begin{itemize}
+        \item \textit{Bước 1 (Cân bằng tải 4 bản sao):} gửi 8 yêu cầu liên tiếp tới \path{http://127.0.0.1:8001/api/schema} và kiểm tra tiêu đề \code{X-Served-By} xoay vòng đầy đủ \code{node0-a}, \code{node0-b}, \code{node1-a}, \code{node1-b}.
+        \item \textit{Bước 2 (Luồng MQTT thời gian thực):} mở Dashboard qua SSH tunnel \code{ssh -L 8001:127.0.0.1:8001 ...}, sau đó chạy \code{node\_monitor.py --transport mqtt --mqtt-host 172.31.31.153 --mqtt-port 1883 --mqtt-topic ids/flows} từ \code{ddp-node-1} để quan sát cảnh báo nhảy tức thời qua Redis Pub/Sub SSE.
+        \item \textit{Bước 3 (Import New Dataset CSV):} tải tệp \path{monitor_demo.csv} (50 dòng) ngay trên khung \textit{Import New Dataset (.csv)} của Dashboard để xem kết quả suy luận lô 10 lớp và tên bản sao \code{served\_by}.
+    \end{itemize}
+    \item \textbf{Quản lý chi phí:} luôn \textbf{Stop} cả hai EC2 sau mỗi buổi làm việc; khi kết thúc hẳn đồ án thì \textbf{Terminate} hai máy và xóa các ổ EBS còn sót lại để tránh phát sinh phí.
+\end{enumerate}
+
+\section{Cấu trúc file nộp}
+\begin{itemize}
+    \item \textbf{Báo cáo hoàn chỉnh (\code{.pdf}):} \path{docs/Report_Cloud_Computing_Final.pdf} (được biên dịch từ mã nguồn LaTeX trong thư mục \path{report/}, đồng bộ hoàn toàn với kho GitHub tại \url{https://github.com/ToomorrowJourney/ddp_node_0_diggory/blob/main/docs/Report_Cloud_Computing_Final.pdf}).
+    \item \textbf{Mã nguồn GitHub:} \url{https://github.com/ToomorrowJourney/ddp_node_0_diggory} (đã cấu hình \path{.gitignore} loại trừ hoàn toàn \path{.venv*/}, \code{CSV Files/}, \path{experiments/ddp_multiseed_s*/}, \path{ingest.token}, \path{imported_datasets/}, \path{__pycache__/} và \path{report/build/}).
+    \item \textbf{Kết quả thí nghiệm và biểu đồ 300~DPI:} \url{https://github.com/ToomorrowJourney/ddp_node_0_diggory/tree/main/archive/distributed_training_starter/outputs} (bao gồm \path{comparison_suite01.csv}, \path{multiseed_scaling_summary.csv}, \path{multiseed_scaling_runs.csv}, các thư mục \code{cmp\_suite01\_*/}, \path{cmp_suite01_r2_stratified/heldout_test.json}, cùng hai biểu đồ tổng hợp \path{archive/distributed_training_starter/figures/ddp_multiseed_scaling.png} và \path{deploy/loadtest_results/loadtest_single_vs_cluster.png}).
+    \item \textbf{Slide thuyết trình chính thức và kịch bản lời thoại:} bộ slide 18 trang chính + 6 phụ lục tại \url{https://github.com/ToomorrowJourney/ddp_node_0_diggory/blob/main/docs/slides/slides_final_cloud_native.pdf} và kịch bản thuyết trình kèm 5 câu hỏi phản biện tại \url{https://github.com/ToomorrowJourney/ddp_node_0_diggory/blob/main/docs/SPEAKER_NOTES.md}.
+\end{itemize}

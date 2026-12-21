@@ -1,0 +1,66 @@
+% So do kien truc cum Cloud-Native 8 container tren 2 EC2 (ve bang TikZ).
+\begin{figure}[H]
+\centering
+\singlespacing
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    font=\small,
+    >={Stealth[length=2.2mm]},
+    edge/.style={draw=black!70, fill=gray!10, rounded corners=3pt, align=center, text width=3.1cm, inner sep=5pt, minimum height=1.3cm},
+    mid/.style={draw=cyan!75!black, fill=cyan!10, rounded corners=3pt, align=center, text width=3.5cm, inner sep=5pt, minimum height=1.35cm},
+    api/.style={draw=blue!70!black, fill=blue!7, rounded corners=3pt, align=center, text width=3.9cm, inner sep=5pt, minimum height=1.15cm},
+    store/.style={draw=green!55!black, fill=green!8, rounded corners=3pt, align=center, text width=3.6cm, inner sep=6pt, minimum height=2.9cm},
+    zone/.style={draw, dashed, thick, rounded corners=4pt, inner sep=11pt},
+    zlabel/.style={anchor=north west, font=\footnotesize\bfseries},
+    flow/.style={->, thick, blue!70!black},
+    rflow/.style={<->, thick, green!55!black},
+]
+    % ----- Edge / Client ben trai -----
+    \node[edge] (sensor) at (-0.6, 3.35) {\textbf{Cảm biến mạng}\\ \code{node\_monitor.py}\\ \code{--transport mqtt}};
+    \node[edge] (browser) at (-0.6, 0.25) {\textbf{Web Dashboard}\\ SSE \code{/api/stream}\\ Import \code{.csv}};
+
+    % ----- Node 0: Mosquitto + Bridge + Nginx + 2 API + Redis -----
+    \node[mid] (mqtt) at (5.4, 3.35) {\textbf{Mosquitto (\code{:1883})}\\ topic \code{ids/flows}\\ + \code{ids-mqtt-bridge}};
+    \node[mid] (nginx) at (5.4, 0.25) {\textbf{Nginx LB (\code{nginx-lb})}\\ \code{least\_conn}\\ \code{:8001} Web/SSE/Import\\ \code{:8002} Ingest API};
+
+    \node[api] (n0a) at (11.3, 2.80) {\textbf{\code{ids-api-0a} (\code{node0-a})}\\ \code{:8101} / \code{:8201} (1 thread)};
+    \node[api] (n0b) at (11.3, 0.80) {\textbf{\code{ids-api-0b} (\code{node0-b})}\\ \code{:8102} / \code{:8202} (1 thread)};
+
+    \node[store] (redis) at (16.9, 1.80) {\textbf{Redis 7 (\code{ids-redis})}\\ cổng \code{:6379}\\ \code{ids:detections} (1.000)\\ \code{ids:counts}, \code{sensors}\\ \code{ids:dedup}\\ \textbf{Pub/Sub \code{ids:events}}};
+
+    % ----- Node 1: 2 API replicas (tach han ben duoi Node 0) -----
+    \node[api] (n1a) at (11.3, -3.15) {\textbf{\code{ids-api-1a} (\code{node1-a})}\\ \code{:8101} / \code{:8201} (1 thread)};
+    \node[api] (n1b) at (11.3, -5.05) {\textbf{\code{ids-api-1b} (\code{node1-b})}\\ \code{:8102} / \code{:8202} (1 thread)};
+
+    % ----- Khung 2 nut EC2 -----
+    \begin{scope}[on background layer]
+        \node[zone, draw=orange!75!black, fill=orange!4, fit={(mqtt)(nginx)(n0a)(n0b)(redis) ($(mqtt.north)+(0,0.50)$)}] (box0) {};
+        \node[zone, draw=teal!70!black, fill=teal!4, fit={(n1a)(n1b) ($(n1a.north)+(0,0.55)$)}] (box1) {};
+    \end{scope}
+    \node[zlabel, text=orange!75!black] at ($(box0.north west)+(0.15,-0.08)$) {\code{ddp-node-0} (\code{172.31.31.153}) -- 6 container Docker};
+    \node[anchor=north, font=\footnotesize\bfseries, text=teal!70!black] at ($(box1.north)+(0,-0.08)$) {\code{ddp-node-1} (\code{172.31.27.44})};
+
+    % ----- Ket noi luong du lieu -----
+    \draw[flow] (sensor.east) -- node[above=2pt, font=\footnotesize] {MQTT} (mqtt.west);
+    \draw[flow] (mqtt.south) -- node[right=3pt, font=\footnotesize, align=left] {Bearer POST\\ \code{:8002}} (nginx.north);
+    \draw[flow] (browser.east) -- node[above=2pt, font=\footnotesize] {SSH \code{-L :8001}} (nginx.west);
+
+    % Nginx phan tai sang 4 replica (khong giao cat)
+    \coordinate (lbhub) at (8.25, 0.25);
+    \draw[thick, blue!70!black] (nginx.east) -- (lbhub);
+    \draw[flow] (lbhub) |- (n0a.west);
+    \draw[flow] (lbhub) |- (n0b.west);
+    \draw[flow] (lbhub) |- (n1a.west);
+    \draw[flow] (lbhub) |- (n1b.west);
+    \node[anchor=east, font=\footnotesize, text=blue!70!black, align=right] at (8.05, -3.55) {IP nội bộ VPC\\ (All TCP SG)};
+
+    % 4 replica doc/ghi va Pub/Sub voi Redis
+    \coordinate (rhub0) at (14.15, 1.80);
+    \draw[rflow] (n0a.east) -| (rhub0) -- (redis.west);
+    \draw[rflow] (n0b.east) -| (rhub0);
+    \draw[rflow] (n1a.east) -| ($(redis.south)+(-0.55,0)$);
+    \draw[rflow] (n1b.east) -| ($(redis.south)+(0.55,0)$);
+    \node[anchor=west, font=\footnotesize, text=green!45!black, align=left] at (14.25, -2.35) {Trạng thái \&\\ Pub/Sub};
+\end{tikzpicture}}
+\caption{Kiến trúc cụm Cloud-Native gồm 8 container Docker trên hai máy ảo EC2 \code{ddp-node-0} (6 container) và \code{ddp-node-1} (2 container). Mọi bản sao suy luận đều phi trạng thái, đọc/ghi trạng thái dùng chung và nhận sự kiện thời gian thực từ Redis 7 qua IP nội bộ trong Security Group \code{ddp-workers}.}\label{fig:cloud-native-arch}
+\end{figure}

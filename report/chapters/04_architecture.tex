@@ -1,0 +1,84 @@
+\chapter{Kiến trúc hệ thống trên AWS}\label{chap:architecture}
+
+\section{Tổng quan kiến trúc}
+\input{figures/architecture}
+
+Hệ thống gồm hai máy ảo EC2 giống hệt nhau, \code{ddp-node-0} và \code{ddp-node-1}, đặt trong cùng một subnet của VPC mặc định tại Region Sydney (\code{ap-southeast-2}). Mỗi thành viên dùng VS Code Remote-SSH trên laptop để kết nối vào \textbf{IP công khai} của từng máy bằng tài khoản Linux và khóa SSH riêng. Khi huấn luyện, mỗi máy chạy một tiến trình: \code{ddp-node-0} là \code{rank 0} (đồng thời là master, giữ cổng hẹn của \code{torchrun}), \code{ddp-node-1} là \code{rank 1}. Hai tiến trình trao đổi gradient với nhau qua \textbf{IP nội bộ}, không đi ra Internet. Cả hai rank đều huấn luyện và đánh giá trên phần dữ liệu của mình; riêng \code{rank 0} tổng hợp chỉ số, lưu checkpoint và ghi kết quả.
+
+Vì tài khoản AWS của nhóm dùng gói \textbf{Free plan} (100 USD credit, thời hạn 6 tháng), nhóm chỉ dùng các loại máy được gắn nhãn \textit{Free tier eligible}. Các loại máy có GPU không nằm trong danh sách này, nên cả hai máy chạy trên CPU và DDP dùng backend \textbf{Gloo}.
+
+\section{Thành phần hạ tầng}
+\begin{table}[H]
+\centering
+\caption{Cấu hình các thành phần hạ tầng}\label{tab:infra}
+\begin{tabularx}{\linewidth}{|p{4.6cm}|X|}
+\hline
+\textbf{Thành phần} & \textbf{Cấu hình} \\ \hline
+Tài khoản & AWS Free plan, 100 USD credit \\ \hline
+Region / Availability Zone & \code{ap-southeast-2} (Sydney) / \code{ap-southeast-2c} \\ \hline
+VPC & VPC mặc định, \code{172.31.0.0/16} \\ \hline
+Subnet & Subnet mặc định của \code{ap-southeast-2c}, công khai: route \code{0.0.0.0/0} $\rightarrow$ Internet Gateway, tự cấp IPv4 công khai \\ \hline
+Loại instance & \code{m7i-flex.large} (2 vCPU Intel, 8 GiB RAM, không có GPU) $\times$ 2 \\ \hline
+AMI & Ubuntu Server 24.04 LTS, 64-bit (x86) \\ \hline
+EBS & \code{ddp-node-0}: ổ root \code{gp3} mở rộng sống từ 20~GiB lên \textbf{30~GiB} (\code{vol-0dd8ccf4b00bb4e2b}) để chứa cụm Docker Cloud-Native; \code{ddp-node-1}: ổ root \code{gp3} 20~GiB \\ \hline
+IP nội bộ & \code{ddp-node-0}: \code{172.31.31.153}; \code{ddp-node-1}: \code{172.31.27.44} \\ \hline
+IP công khai & Tự cấp, \textbf{thay đổi sau mỗi lần Stop/Start}; không dùng Elastic IP \\ \hline
+Key pair & ED25519, định dạng \code{.pem}, dùng cho tài khoản quản trị \code{ubuntu} \\ \hline
+Placement Group & Không dùng \\ \hline
+\end{tabularx}
+\end{table}
+
+Hai máy được tạo cùng cấu hình (máy thứ hai tạo bằng chức năng \textit{Launch more like this} từ máy thứ nhất) để thời gian tính toán của hai rank tương đương nhau, tránh trường hợp một rank chậm làm rank còn lại phải chờ ở mỗi lần đồng bộ gradient.
+
+\section{Mạng và bảo mật}
+\begin{table}[H]
+\centering
+\caption{Luật inbound của Security Group \code{ddp-workers}}\label{tab:sg}
+\begin{tabularx}{\linewidth}{|l|l|X|X|}
+\hline
+\textbf{Giao thức} & \textbf{Cổng} & \textbf{Nguồn} & \textbf{Mục đích} \\ \hline
+TCP & 22 & IPv4 công khai \code{/32} của từng thành viên (mỗi người một luật) & SSH, VS Code Remote-SSH \\ \hline
+TCP & 22 & Prefix list \path{com.amazonaws.ap-southeast-2.ec2-instance-connect} & SSH từ EC2 Instance Connect trên AWS Console \\ \hline
+TCP & 0--65535 & Chính Security Group \code{ddp-workers} & Cổng hẹn \code{torchrun} (29500), Gloo DDP, Redis (6379), Mosquitto MQTT (1883) và các cổng API/LB nội bộ (8001--8202) giữa hai máy \\ \hline
+\end{tabularx}
+\end{table}
+
+Luật outbound giữ mặc định (cho phép mọi lưu lượng đi ra). Network ACL của subnet cũng giữ mặc định (cho phép mọi lưu lượng IPv4 hai chiều). Cấu hình tuân theo nguyên tắc \textbf{đặc quyền tối thiểu}:
+\begin{itemize}
+    \item Cổng 22 không mở cho \code{0.0.0.0/0}, chỉ mở cho đúng địa chỉ IPv4 của từng thành viên. Giao diện Web Dashboard (\code{:8001}) không phơi trực tiếp ra Internet mà được truy cập an toàn từ laptop thông qua đường hầm chuyển tiếp cổng SSH (\code{ssh -L 127.0.0.1:<port>:127.0.0.1:8001}).
+  \item Luật TCP nội bộ dùng \textbf{nguồn là chính Security Group} thay vì một dải IP, nên chỉ các máy gắn \code{ddp-workers} mới kết nối được với nhau, và luật vẫn đúng khi IP nội bộ thay đổi.
+  \item Mỗi thành viên có tài khoản Linux riêng (ví dụ \code{ddp-member1}) và cặp khóa ED25519 riêng. Khóa riêng tư chỉ nằm trên laptop của thành viên; người quản trị chỉ nhận khóa công khai để thêm vào \code{\textasciitilde/.ssh/authorized\_keys}. Khóa \code{.pem} của tài khoản \code{ubuntu} chỉ người quản trị giữ.
+\end{itemize}
+
+\section{Các lựa chọn thiết kế và đánh đổi}
+Bảng~\ref{tab:design} tóm tắt các quyết định thiết kế chính, lý do chọn và cái giá phải trả. Phần lớn các lựa chọn xuất phát từ ràng buộc của gói Free plan và mục tiêu giữ hệ thống đơn giản, đủ để đo được tác động của việc thêm một máy.
+
+\begin{table}[H]
+\centering
+\caption{Các lựa chọn thiết kế và đánh đổi}\label{tab:design}
+\small
+\begin{tabularx}{\linewidth}{|p{3.4cm}|X|X|}
+\hline
+\textbf{Lựa chọn} & \textbf{Lý do} & \textbf{Đánh đổi} \\ \hline
+Máy CPU \code{m7i-flex.large}, backend Gloo & Thuộc nhóm \textit{Free tier eligible}; 8 GiB RAM đủ cho Ubuntu, VS Code Server và PyTorch & Không thử được GPU và NCCL; tính toán chậm hơn GPU nhiều lần \\ \hline
+Hai máy cùng cấu hình & Hai rank có tốc độ tính tương đương, không rank nào phải chờ rank kia lâu & Chưa đo được trường hợp nhiều hơn 2 máy \\ \hline
+Một tiến trình mỗi máy & Mỗi rank tương ứng một máy, nên lưu lượng đồng bộ thật sự đi qua mạng giữa hai máy & Không tận dụng vCPU thứ hai của mỗi máy (xem Chương~\ref{chap:experiments}) \\ \hline
+VPC mặc định, cùng subnet và AZ & Có sẵn subnet công khai và Internet Gateway, không phải tự dựng mạng; cùng AZ cho độ trễ thấp & Không tách mạng riêng cho đề tài; không dùng Placement Group nên không kiểm soát vị trí đặt máy \\ \hline
+IP công khai tự cấp, không dùng Elastic IP & Không phát sinh thêm tài nguyên phải quản lý & IP đổi sau mỗi lần Stop/Start, thành viên phải cập nhật file cấu hình SSH \\ \hline
+Dữ liệu lưu trên EBS của từng máy, không dùng S3 & File \code{data.npz} nhỏ, có thể tạo lại bằng lệnh \code{prepare} hoặc chép trực tiếp qua mạng nội bộ & Phải tự chép dữ liệu sang máy thứ hai (trainer kiểm tra lại số lớp, số chiều và kích thước từng tập); dữ liệu nằm trong \code{/tmp} nên có thể mất khi khởi động lại; kết quả chỉ nằm trên \code{ddp-node-0} \\ \hline
+Tài khoản Linux và khóa SSH riêng cho từng thành viên & Không chia sẻ khóa quản trị; có thể thu hồi quyền của từng người & Người quản trị phải tạo tài khoản trên cả hai máy cho mỗi thành viên \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Luồng hoạt động}\label{sec:flow}
+Hình~\ref{fig:sequence} minh họa chi tiết một bước huấn luyện và phần việc cuối mỗi epoch giữa hai máy. Toàn bộ quy trình gồm các bước:
+\begin{enumerate}
+  \item Mỗi thành viên kết nối vào hai máy bằng VS Code Remote-SSH, giữ mã nguồn trên hai máy ở \textbf{cùng một phiên bản}: mã được sửa trên \code{ddp-node-0} rồi chép sang \code{ddp-node-1}.
+  \item Chuẩn bị dữ liệu: chạy lệnh \code{prepare} \textbf{một lần trên rank~0} để tạo \code{data.npz}, \code{labels.json}, \code{audit.json}, rồi chép nguyên thư mục sang rank~1 bằng \code{rsync} qua IP nội bộ. Hai rank vì vậy dùng đúng cùng một phép chia và cùng bộ tiền xử lý.
+  \item Chạy cùng một script \code{run\_two\_nodes.sh} trên cả hai máy. Script tự chọn rank theo hostname và gọi \code{torchrun} với \code{-{}-nnodes=2}, \code{-{}-master-addr} là IP nội bộ của \code{ddp-node-0}. Hai tiến trình khởi tạo process group với backend Gloo; DDP phát trọng số ban đầu từ rank~0 sang rank~1.
+  \item Mỗi epoch: hai rank tạo \textbf{cùng một} hoán vị các chỉ số mẫu (seed $+$ số thứ tự epoch) rồi cắt thành các batch toàn cục 256 mẫu. Trong mỗi batch, rank~0 lấy các vị trí chẵn, rank~1 lấy các vị trí lẻ, nên mỗi rank xử lý 128 mẫu khác nhau. Mỗi rank tính gradient trên phần của mình, DDP đồng bộ gradient bằng All-Reduce, Adam cập nhật trọng số ở cả hai rank.
+  \item Cuối mỗi epoch, hai rank cộng tổng loss huấn luyện bằng All-Reduce, rồi \textbf{cùng đánh giá} tập validation: mỗi rank dự đoán một nửa (17.534 mẫu), hai ma trận nhầm lẫn được cộng lại bằng All-Reduce. Rank~0 tính macro-F1 và lưu checkpoint nếu tốt hơn. Sau epoch cuối, rank~0 nạp checkpoint tốt nhất và phát trọng số sang rank~1 để hai rank cùng đánh giá tập test. Mọi kết quả (\code{results.json}, \code{history.csv}, \code{best.pt}, \code{training.log}) được ghi lên ổ EBS của \code{ddp-node-0}.
+  \item Xong việc, người quản trị \textbf{Stop} cả hai máy để ngừng tính phí giờ chạy (ổ EBS vẫn được giữ và vẫn tính phí lưu trữ).
+\end{enumerate}
+
+\input{figures/sequence}

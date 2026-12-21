@@ -1,0 +1,155 @@
+\chapter{Cơ sở lý thuyết}\label{chap:background}
+
+\section{Điện toán đám mây}
+
+\subsection{Khái niệm và đặc trưng}
+Theo Viện Tiêu chuẩn và Công nghệ Hoa Kỳ (NIST), điện toán đám mây là mô hình cho phép truy cập qua mạng, một cách thuận tiện và theo nhu cầu, tới một kho tài nguyên tính toán dùng chung có thể cấu hình (mạng, máy chủ, lưu trữ, ứng dụng, dịch vụ). Các tài nguyên này được cấp phát và giải phóng nhanh chóng, với rất ít công sức quản lý hay tương tác với nhà cung cấp\cite{mell2011nist}. NIST nêu năm đặc trưng cốt lõi; Bảng~\ref{tab:nist} giải thích từng đặc trưng và chỉ ra nó xuất hiện ở đâu trong đề tài.
+
+\begin{table}[H]
+\centering
+\caption{Năm đặc trưng của điện toán đám mây theo NIST và biểu hiện trong đề tài}\label{tab:nist}
+\small
+\begin{tabularx}{\linewidth}{|p{3.2cm}|X|X|}
+\hline
+\textbf{Đặc trưng} & \textbf{Ý nghĩa} & \textbf{Trong đề tài} \\ \hline
+Tự phục vụ theo yêu cầu (on-demand self-service) & Người dùng tự cấp phát tài nguyên khi cần, không phải liên hệ nhân viên của nhà cung cấp & Nhóm tự tạo hai máy ảo, ổ đĩa và luật tường lửa trên AWS Console trong vài phút \\ \hline
+Truy cập mạng rộng rãi (broad network access) & Tài nguyên được truy cập qua mạng bằng các giao thức chuẩn, từ nhiều loại thiết bị & Thành viên dùng SSH và VS Code Remote-SSH từ laptop cá nhân, qua Internet \\ \hline
+Gộp tài nguyên (resource pooling) & Tài nguyên vật lý được dùng chung cho nhiều khách hàng; người dùng không biết chính xác máy vật lý nào phục vụ mình, chỉ chọn được vị trí ở mức trừu tượng & Nhóm chỉ chọn Region và Availability Zone; hai máy ảo chạy trên phần cứng dùng chung do AWS quản lý \\ \hline
+Co giãn nhanh (rapid elasticity) & Tài nguyên được thêm bớt nhanh theo nhu cầu, với người dùng thì gần như không giới hạn & Máy thứ hai được tạo từ cấu hình máy thứ nhất bằng \textit{Launch more like this}; máy được Stop khi không dùng và Terminate khi xong \\ \hline
+Dịch vụ được đo lường (measured service) & Mức sử dụng được đo và báo cáo, người dùng trả tiền theo mức dùng (pay-as-you-go) & AWS tính tiền theo thời gian máy chạy, số địa chỉ IPv4 công khai và dung lượng ổ đĩa; số tiền được trừ vào credit của tài khoản \\ \hline
+\end{tabularx}
+\end{table}
+
+Các khái niệm AWS quan trọng được dùng trong báo cáo:
+\begin{description}
+  \item[Region và Availability Zone (AZ)] Region là một vùng địa lý độc lập chứa các trung tâm dữ liệu của AWS, ví dụ \code{ap-southeast-2} (Sydney). Mỗi Region gồm nhiều AZ tách biệt về điện và mạng, ví dụ \code{ap-southeast-2c}; đặt các máy trong cùng AZ giúp độ trễ giữa chúng thấp\cite{aws_regions}.
+  \item[EC2 instance và instance type] Instance là một máy ảo trên hạ tầng AWS. Instance type quy định phần cứng của máy (số vCPU, RAM, GPU, băng thông mạng); đề tài dùng \code{m7i-flex.large} với 2 vCPU, 8 GiB RAM, không có GPU.
+  \item[AMI và EBS] AMI là ảnh hệ điều hành dùng để khởi động máy (đề tài dùng Ubuntu Server 24.04 LTS). EBS là ổ đĩa gắn vào máy ảo, giữ nguyên dữ liệu khi máy dừng; \code{gp3} là loại ổ SSD đa dụng.
+  \item[Stop và Terminate] \textit{Stop} tạm dừng máy: không còn tính tiền giờ chạy, ổ EBS vẫn được giữ (và vẫn tính phí lưu trữ), có thể bật lại. \textit{Terminate} xóa máy vĩnh viễn, không khôi phục được\cite{aws_ec2_lifecycle}.
+  \item[VPC và subnet] VPC là mạng riêng ảo của người dùng trong một Region; mỗi Region có sẵn một VPC mặc định (\code{172.31.0.0/16}). Subnet là một dải con của VPC nằm trong một AZ; subnet \textit{công khai} có đường ra Internet qua Internet Gateway.
+  \item[IP nội bộ và IP công khai] IP nội bộ dùng để các máy trong VPC liên lạc với nhau và không đổi khi Stop/Start. IP công khai dùng để kết nối từ Internet vào máy; địa chỉ tự cấp sẽ \textbf{đổi sau mỗi lần Stop/Start}.
+  \item[Security Group] Tường lửa ảo gắn vào từng máy, chỉ gồm các luật \textit{cho phép} lưu lượng đi vào (inbound) và đi ra (outbound). Nguồn của luật có thể là một dải IP (\code{/32} là đúng một địa chỉ) hoặc chính một Security Group, tức là cho phép mọi máy cùng nhóm\cite{aws_vpc_sg}.
+  \item[Key pair và SSH] SSH là giao thức điều khiển máy từ xa qua kênh mã hóa (cổng TCP 22). Người dùng xác thực bằng cặp khóa: khóa công khai đặt trên máy chủ, khóa riêng tư (file \code{.pem}) chỉ nằm trên máy người dùng.
+  \item[On-Demand và Free plan] On-Demand là thuê máy theo thời gian chạy, không cam kết dài hạn; ngoài giờ chạy máy còn bị tính phí địa chỉ IPv4 công khai và dung lượng ổ EBS\cite{aws_vpc_pricing}. Free plan là gói cho tài khoản mới: AWS cấp credit (đề tài nhận 100 USD, dùng tối đa 6 tháng) và chỉ cho dùng các tài nguyên có nhãn \textit{Free tier eligible}, không gồm máy có GPU\cite{aws_free_plan}.
+\end{description}
+
+\subsection{Mô hình dịch vụ và mô hình triển khai}
+NIST phân biệt ba mô hình dịch vụ theo mức độ người dùng tự quản lý (Bảng~\ref{tab:service-models}). Càng đi từ IaaS lên SaaS, nhà cung cấp quản lý càng nhiều và người dùng càng ít quyền tùy chỉnh.
+
+\begin{table}[H]
+\centering
+\caption{Các mô hình dịch vụ đám mây}\label{tab:service-models}
+\begin{tabularx}{\linewidth}{|l|X|X|}
+\hline
+\textbf{Mô hình} & \textbf{Người dùng quản lý} & \textbf{Ví dụ trên AWS} \\ \hline
+IaaS & Hệ điều hành, runtime, ứng dụng, dữ liệu & EC2, EBS, VPC \textit{(dùng trong đề tài)} \\ \hline
+PaaS & Ứng dụng, dữ liệu & Elastic Beanstalk, AWS Lambda, Amazon SageMaker \\ \hline
+SaaS & Chỉ sử dụng phần mềm & Amazon WorkMail, Amazon Connect \\ \hline
+\end{tabularx}
+\end{table}
+
+Đề tài dùng \textbf{IaaS} vì cần toàn quyền với hệ điều hành và mạng: tự cài PyTorch, tự mở cổng cho hai tiến trình huấn luyện nói chuyện với nhau và tự đo thời gian chạy. Về mô hình triển khai, NIST phân biệt \textit{public cloud} (hạ tầng của nhà cung cấp, mở cho mọi khách hàng), \textit{private cloud} (dành riêng cho một tổ chức), \textit{community cloud} (dùng chung cho một nhóm tổ chức có cùng nhu cầu) và \textit{hybrid cloud} (kết hợp từ hai mô hình trở lên)\cite{mell2011nist}. Đề tài dùng public cloud của AWS.
+
+\section{Các dịch vụ AWS sử dụng}
+Bảng~\ref{tab:aws-services} liệt kê các dịch vụ AWS mà đề tài dùng thật và vai trò của từng dịch vụ.
+
+\begin{table}[H]
+\centering
+\caption{Các dịch vụ AWS và vai trò trong đề tài}\label{tab:aws-services}
+\begin{tabularx}{\linewidth}{|p{5.2cm}|X|}
+\hline
+\textbf{Dịch vụ} & \textbf{Vai trò trong đề tài} \\ \hline
+Amazon EC2 & Hai máy ảo \code{m7i-flex.large} chạy tiến trình huấn luyện (\code{rank 0}, \code{rank 1}) \\ \hline
+Amazon EBS & Ổ đĩa \code{gp3} gắn với mỗi EC2, chứa hệ điều hành, mã nguồn, dữ liệu và kết quả \\ \hline
+Amazon VPC, Subnet, Internet Gateway & VPC mặc định của Region; hai máy nằm cùng một subnet công khai, trao đổi gradient qua IP nội bộ, nhận kết nối SSH qua IP công khai \\ \hline
+Security Group & Tường lửa mức instance: SSH chỉ từ IP của thành viên, TCP nội bộ chỉ giữa hai máy trong cùng nhóm \\ \hline
+EC2 Instance Connect & Mở terminal SSH ngay trên AWS Console, dùng để kiểm tra khi không SSH được từ laptop \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Huấn luyện phân tán}
+
+\subsection{Song song dữ liệu và song song mô hình}\label{sec:parallelism}
+Có hai cách chính để chia việc huấn luyện một mạng nơ-ron cho nhiều máy:
+\begin{itemize}
+  \item \textbf{Song song dữ liệu (data parallelism):} mỗi worker giữ một \textit{bản sao đầy đủ} của mô hình và xử lý một phần khác nhau của mỗi batch. Sau mỗi bước, các worker đồng bộ gradient để các bản sao luôn giống nhau. Cách này phù hợp khi mô hình vừa bộ nhớ một máy và phần tốn thời gian là duyệt qua nhiều dữ liệu.
+  \item \textbf{Song song mô hình (model parallelism):} chia chính mô hình ra nhiều thiết bị, mỗi thiết bị giữ một số lớp (pipeline parallelism) hoặc một phần của mỗi lớp (tensor parallelism). Cách này cần khi mô hình quá lớn, không vừa bộ nhớ một thiết bị, nhưng phải truyền kích hoạt (activation) giữa các thiết bị ở mỗi lớp.
+\end{itemize}
+Đề tài chọn \textbf{song song dữ liệu}: mô hình MLP chỉ có khoảng 273 nghìn tham số (Mục~\ref{sec:model}), khoảng 1,09~MB, dễ dàng vừa bộ nhớ một máy; phần cần chia là hơn 140 nghìn mẫu huấn luyện mỗi epoch.
+
+\subsection{Đồng bộ gradient}
+Với $N$ worker, mỗi worker $i$ tính gradient cục bộ $g_i$ trên phần dữ liệu của mình. Sau bước đồng bộ, mọi worker dùng cùng gradient trung bình:
+\begin{equation}\label{eq:allreduce}
+\bar g = \frac{1}{N}\sum_{i=1}^{N} g_i, \qquad \theta_{t+1} = \mathrm{Optimizer}(\theta_t, \bar g)
+\end{equation}
+Vì cùng trọng số ban đầu và cùng $\bar g$, các bản sao mô hình luôn giống nhau. Đây là cách đồng bộ \textit{đồng bộ} (synchronous): mọi worker phải chờ nhau ở mỗi bước, nên worker chậm nhất quyết định tốc độ chung.
+
+Gọi $b$ là batch của mỗi worker; \textit{batch toàn cục} là $B = N \cdot b$. Khi hàm mất mát của mỗi worker được chuẩn hóa theo cả batch toàn cục (với hàm mất mát trung bình thông thường, chỉ cần các worker có số mẫu bằng nhau), $\bar g$ đúng bằng gradient tính trên cả batch $B$. Trainer của đề tài dùng loss có trọng số lớp nên chia tổng loss cục bộ cho tổng trọng số của cả batch toàn cục để giữ tính chất này (Phụ lục~\ref{app:config}). Vì vậy, chạy 2 worker với $b = 128$ cho cùng phép cập nhật như chạy 1 worker với $b = 256$ (sai khác chỉ do thứ tự xáo trộn dữ liệu và sai số làm tròn). Đây là cơ sở để Chương~\ref{chap:experiments} giữ batch toàn cục bằng 256 ở cả hai cấu hình.
+
+\subsection{Thuật toán Ring All-Reduce}
+\textit{All-Reduce} là phép toán tập thể: mỗi worker có một vector, và sau phép toán mọi worker đều nhận được tổng (hoặc trung bình) của tất cả các vector đó. Có hai cách tổ chức phổ biến:
+\begin{itemize}
+  \item \textbf{Parameter Server:} một (hoặc vài) máy chủ trung tâm nhận gradient từ mọi worker, cộng lại rồi gửi kết quả về\cite{li2014ps}. Với một máy chủ, mỗi bước máy chủ phải nhận $N \cdot M$ byte và gửi $N \cdot M$ byte ($M$ là kích thước gradient), nên băng thông của máy chủ trở thành nút thắt khi $N$ tăng.
+  \item \textbf{Ring All-Reduce:} các worker được xếp thành một vòng logic, mỗi worker chỉ gửi cho worker kế tiếp và nhận từ worker liền trước\cite{patarasuk2009ring}. Gradient được chia thành $N$ phần bằng nhau. Thuật toán gồm hai pha:
+  \begin{enumerate}
+    \item \textit{Reduce-Scatter} ($N-1$ bước): ở mỗi bước, mỗi worker gửi một phần cho worker kế tiếp và cộng phần nhận được vào phần tương ứng của mình. Kết thúc pha này, mỗi worker giữ \textit{tổng đầy đủ} của đúng một phần.
+    \item \textit{All-Gather} ($N-1$ bước): các phần đã cộng xong được chuyển tiếp quanh vòng cho đến khi mọi worker đều có đủ $N$ phần.
+  \end{enumerate}
+\end{itemize}
+Mỗi worker gửi (và nhận) tổng cộng
+\begin{equation}\label{eq:ring-bytes}
+2 \cdot \frac{N-1}{N} \cdot M \text{ byte mỗi bước},
+\end{equation}
+gần như không phụ thuộc $N$, và tải được chia đều cho mọi worker thay vì dồn vào một máy chủ\cite{nccl_collectives}. Với $N = 2$ như trong đề tài, vòng chỉ có hai worker: mỗi worker gửi $M/2$ byte ở pha Reduce-Scatter và $M/2$ byte ở pha All-Gather, tức đúng $M$ byte mỗi bước.
+
+Backend Gloo mà đề tài dùng (Mục~\ref{sec:ddp}) thực hiện All-Reduce theo vòng: trong mã nguồn Gloo, khi không chỉ định thuật toán thì phép All-Reduce chạy theo thuật toán \textit{ring}\cite{gloo_allreduce}.
+
+\input{figures/ring_allreduce}
+
+\subsection{PyTorch DistributedDataParallel}\label{sec:ddp}
+\textit{DistributedDataParallel} (DDP) là cơ chế song song dữ liệu của PyTorch\cite{li2020pytorch,pytorch_ddp}. Các khái niệm chính:
+\begin{description}
+  \item[Process group, rank, world size] Các tiến trình huấn luyện tham gia một \textit{process group}. Mỗi tiến trình có một số hiệu \textit{rank} ($0, 1, \ldots$); tổng số tiến trình là \textit{world size}. Trong đề tài, mỗi máy chạy một tiến trình, nên world size bằng 2.
+  \item[Rendezvous và \code{torchrun}] Để các tiến trình tìm thấy nhau, \code{torchrun} dùng một điểm hẹn (rendezvous) tại địa chỉ \code{MASTER\_ADDR} và cổng \code{MASTER\_PORT} của máy rank 0, rồi đặt các biến môi trường \code{RANK}, \code{LOCAL\_RANK}, \code{WORLD\_SIZE} cho mỗi tiến trình. Mã huấn luyện gọi \code{init\_process\_group} để khởi tạo kết nối.
+  \item[Backend] Thư viện thực hiện các phép toán tập thể: \textbf{NCCL} cho GPU NVIDIA và \textbf{Gloo} cho CPU. Đề tài dùng Gloo vì hai máy không có GPU.
+  \item[Chia dữ liệu giữa các rank] Mỗi rank chỉ xử lý một phần dữ liệu, các phần không chồng lấp nhau. Cách làm phổ biến là mọi rank xáo trộn chỉ số mẫu theo \textbf{cùng một seed} rồi mỗi rank lấy phần của mình; PyTorch có sẵn lớp \code{DistributedSampler} cho việc này, còn trainer của đề tài tự cắt từng batch toàn cục (Mục~\ref{sec:flow}).
+  \item[Đồng bộ trong DDP] Khi khởi tạo, DDP phát (broadcast) trọng số từ rank 0 tới các rank khác để mọi bản sao bắt đầu giống nhau. Trong lúc lan truyền ngược, DDP gom gradient vào các \textit{bucket} (mặc định 25~MB) và gọi All-Reduce cho mỗi bucket ngay khi bucket đó tính xong, nhờ đó truyền thông có thể chồng lấp (overlap) với phần tính toán còn lại\cite{li2020pytorch}.
+\end{description}
+% Ghi chu tu ma nguon (unsw/run.py): backend chon tu dong 'nccl' neu --device cuda, nguoc lai 'gloo';
+% DDP chi boc mo hinh khi WORLD_SIZE > 1.
+Với mô hình của đề tài, toàn bộ gradient (khoảng 1,09~MB) nhỏ hơn một bucket, nên mỗi bước chỉ có một lần All-Reduce, diễn ra sau khi lan truyền ngược đã xong; gần như không có chồng lấp giữa tính toán và truyền thông.
+
+\subsection{Các chỉ số đánh giá hiệu năng song song}
+\begin{equation}\label{eq:speedup}
+S(N) = \frac{T_1}{T_N}, \qquad E(N) = \frac{S(N)}{N}
+\end{equation}
+trong đó $T_1$ và $T_N$ là thời gian huấn luyện với 1 và $N$ worker, $S$ là hệ số tăng tốc, $E$ là hiệu suất song song. Trường hợp lý tưởng là $S(N) = N$ và $E(N) = 1$.
+
+Thực tế, $S(N) < N$ vì hai lý do. Thứ nhất, theo \textbf{định luật Amdahl}\cite{amdahl1967}, nếu chỉ một tỷ lệ $p$ của công việc được song song hóa thì
+\begin{equation}\label{eq:amdahl}
+S(N) \le \frac{1}{(1-p) + p/N}.
+\end{equation}
+Trong đề tài, phần không được song song hóa gồm bước cập nhật của bộ tối ưu (mỗi rank đều cập nhật toàn bộ tham số) và các chi phí cố định khác của mỗi bước. Thứ hai, huấn luyện phân tán phát sinh thêm \textbf{chi phí truyền thông} không có khi chạy một máy. Có thể ước lượng thời gian mỗi bước là
+\begin{equation}\label{eq:step-time}
+T_{\text{bước}}(N) \approx \frac{T_{\text{tính}}}{N} + T_{\text{truyền}}(N),
+\end{equation}
+nên khi phần tính toán mỗi bước nhỏ (mô hình nhỏ) còn mạng chậm, $T_{\text{truyền}}$ có thể lấn át phần tiết kiệm được và làm $S(N)$ thấp, thậm chí nhỏ hơn 1.
+
+\section{Hệ thống phát hiện xâm nhập dùng học máy}\label{sec:ids}
+\textit{Hệ thống phát hiện xâm nhập} (Intrusion Detection System -- IDS) giám sát lưu lượng mạng hoặc hoạt động trên máy chủ để phát hiện hành vi tấn công\cite{denning1987}. Có hai hướng chính:
+\begin{itemize}
+  \item \textbf{Dựa trên chữ ký (signature-based):} so khớp lưu lượng với một cơ sở dữ liệu mẫu tấn công đã biết. Cách này chính xác với tấn công đã biết nhưng không nhận ra tấn công mới.
+  \item \textbf{Dựa trên bất thường (anomaly-based):} học hành vi bình thường rồi cảnh báo khi có sai lệch, nên có thể phát hiện tấn công chưa biết, nhưng dễ báo động nhầm.
+\end{itemize}
+Hướng dùng \textbf{học máy có giám sát} coi bài toán là phân loại: mỗi luồng mạng được mô tả bằng một vector đặc trưng (thời lượng, giao thức, số byte, số gói, \ldots) và mô hình học cách gán nhãn (bình thường hoặc một loại tấn công) từ dữ liệu đã gán nhãn sẵn, như bộ UNSW-NB15\cite{moustafa2015unsw}.
+
+Để đánh giá mô hình phân loại $K$ lớp, với mỗi lớp $k$ ta đếm số mẫu dự đoán đúng là lớp $k$ ($TP_k$), số mẫu bị dự đoán nhầm thành lớp $k$ ($FP_k$) và số mẫu của lớp $k$ bị dự đoán thành lớp khác ($FN_k$):
+\begin{equation}\label{eq:f1}
+P_k = \frac{TP_k}{TP_k + FP_k}, \qquad R_k = \frac{TP_k}{TP_k + FN_k}, \qquad F1_k = \frac{2 P_k R_k}{P_k + R_k}
+\end{equation}
+\begin{itemize}
+  \item \textbf{Accuracy}: tỷ lệ mẫu được phân loại đúng trên toàn bộ tập.
+  \item \textbf{Macro-F1}: trung bình cộng $F1_k$ của $K$ lớp, mỗi lớp có trọng số như nhau.
+  \item \textbf{Weighted-F1}: trung bình $F1_k$ có trọng số theo số mẫu của từng lớp.
+\end{itemize}
+Khi dữ liệu mất cân bằng mạnh như UNSW-NB15 (trong tập train, lớp Normal có 56.000 mẫu, lớp Worms chỉ có 130 mẫu), accuracy và weighted-F1 chủ yếu phản ánh các lớp đông mẫu: một mô hình bỏ qua hoàn toàn các lớp hiếm vẫn có accuracy cao. Macro-F1 cho mỗi lớp tiếng nói như nhau, nên đề tài dùng \textbf{macro-F1} làm chỉ số chất lượng chính.

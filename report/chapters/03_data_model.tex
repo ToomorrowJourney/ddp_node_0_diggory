@@ -1,0 +1,147 @@
+\chapter{Bài toán, dữ liệu và mô hình}\label{chap:data}
+
+\section{Phát biểu bài toán}
+Đầu vào là vector đặc trưng của một \textit{luồng mạng} (network flow), tức một phiên trao đổi giữa hai địa chỉ, được mô tả bằng các thông số như thời lượng, giao thức, dịch vụ, số byte, số gói, \ldots{} Đầu ra là \textbf{một trong 10 lớp} của cột \code{attack\_cat}: \code{Normal} (lưu lượng bình thường) và 9 loại tấn công. Đây là bài toán \textbf{phân loại đa lớp có giám sát}. Cột nhị phân \code{label} (0 = bình thường, 1 = tấn công) không được dùng làm đầu vào hay nhãn, vì nó suy ra trực tiếp từ \code{attack\_cat}.
+
+\section{Bộ dữ liệu UNSW-NB15}
+UNSW-NB15 do phòng thí nghiệm Cyber Range của UNSW Canberra (Úc) công bố năm 2015\cite{moustafa2015unsw}. Nhóm tác giả dùng công cụ IXIA PerfectStorm để sinh đồng thời lưu lượng bình thường và lưu lượng tấn công hiện đại, ghi lại gói tin rồi dùng các công cụ Argus và Bro-IDS cùng các thuật toán tự viết để trích ra 49 thuộc tính cho mỗi luồng (kể cả hai cột nhãn). Bản đầy đủ có khoảng 2,54 triệu bản ghi, chia trong bốn file CSV.
+
+Đề tài dùng hai file đã được nhóm tác giả chia sẵn, \code{UNSW\_NB15\_\allowbreak training-set.csv} (175.341 dòng) và \code{UNSW\_NB15\_\allowbreak testing-set.csv} (82.332 dòng). Hai file này đã bỏ các cột định danh như địa chỉ IP, cổng và thời điểm, nên mô hình không thể ``học thuộc'' máy tấn công. Ngoài \code{id}, \code{attack\_cat} và \code{label}, mỗi dòng còn \textbf{42 đặc trưng}: 39 đặc trưng số (ví dụ \code{dur}, \code{sbytes}, \code{dbytes}, \code{sttl}, \code{sload}, \code{ct\_srv\_src}) và 3 đặc trưng phân loại là \code{proto} (giao thức), \code{service} (dịch vụ: \code{http}, \code{dns}, \code{ftp}, \ldots, hoặc \code{-} nếu không xác định) và \code{state} (trạng thái kết nối: \code{FIN}, \code{CON}, \code{INT}, \ldots). Hai file không có giá trị thiếu và không có giá trị số âm.
+
+% So lieu duoi day lay tu /tmp/unsw-ddp-official/audit.json (seed 42) - da doi chieu.
+\begin{table}[H]
+\centering
+\caption{Các lớp của \code{attack\_cat} và phân bố trong tập huấn luyện, tập kiểm tra (theo \code{audit.json})}\label{tab:class-dist}
+\small
+\begin{tabularx}{\linewidth}{|c|l|X|r|r|}
+\hline
+\textbf{Chỉ số} & \textbf{Lớp} & \textbf{Mô tả} & \textbf{Train} & \textbf{Test} \\ \hline
+0 & Normal         & Lưu lượng bình thường & 56.000 & 37.000 \\ \hline
+1 & Analysis       & Dò quét cổng, gửi thư rác, xâm nhập qua tệp HTML & 2.000  & 677 \\ \hline
+2 & Backdoor       & Vượt qua cơ chế xác thực để truy cập trái phép vào hệ thống & 1.746  & 583 \\ \hline
+3 & DoS            & Làm cạn tài nguyên khiến dịch vụ không phục vụ được người dùng hợp lệ & 12.264 & 4.089 \\ \hline
+4 & Exploits       & Khai thác lỗ hổng đã biết của hệ điều hành hoặc phần mềm & 33.393 & 11.132 \\ \hline
+5 & Fuzzers        & Gửi dữ liệu ngẫu nhiên, sai định dạng để làm chương trình hoặc mạng bị treo & 18.184 & 6.062 \\ \hline
+6 & Generic        & Tấn công vào thuật toán mã hóa khối, không phụ thuộc cấu hình cụ thể & 40.000 & 18.871 \\ \hline
+7 & Reconnaissance & Thu thập thông tin về mục tiêu để chuẩn bị tấn công & 10.491 & 3.496 \\ \hline
+8 & Shellcode      & Đoạn mã nhỏ được chèn vào để chiếm quyền điều khiển máy & 1.133  & 378 \\ \hline
+9 & Worms          & Mã độc tự sao chép và lây sang máy khác & 130    & 44 \\ \hline
+\multicolumn{3}{|r|}{\textbf{Tổng}} & \textbf{175.341} & \textbf{82.332} \\ \hline
+\end{tabularx}
+\end{table}
+
+Bảng~\ref{tab:class-dist} cho thấy ba đặc điểm của dữ liệu ảnh hưởng trực tiếp đến cách đánh giá:
+\begin{itemize}
+  \item \textbf{Mất cân bằng mạnh.} Lớp Normal có 56.000 mẫu huấn luyện, gấp khoảng 430 lần lớp Worms (130 mẫu). Bốn lớp Analysis, Backdoor, Shellcode, Worms cộng lại chưa tới 3\% tập huấn luyện. Một mô hình gần như bỏ qua các lớp này vẫn đạt accuracy cao, nên đề tài dùng \textbf{macro-F1} làm chỉ số chính (Mục~\ref{sec:ids}).
+  \item \textbf{Phân bố train và test khác nhau.} Lớp Normal chiếm khoảng 32\% tập huấn luyện nhưng khoảng 45\% tập kiểm tra, nên chỉ số trên validation (lấy từ file train) không nhất thiết trùng với chỉ số trên test.
+  \item \textbf{Trùng lặp giữa train và test.} Theo \code{audit.json}, có \textbf{8.541 dòng test} (khoảng 10,4\%) có vector đặc trưng trùng hoàn toàn với ít nhất một dòng train. Đây là trùng lặp có sẵn trong bộ dữ liệu gốc; nhóm giữ nguyên tập test để kết quả so sánh được với các nghiên cứu khác, nhưng cần lưu ý điều này làm hạn chế khả năng khái quát của kết quả.
+\end{itemize}
+
+\section{Tiền xử lý}
+% Mo ta theo unsw/data.py (ham prepare, lop Preprocessor).
+Tiền xử lý được viết trong \code{unsw/data.py} (hàm \code{prepare} và lớp \code{Preprocessor}), gồm các bước:
+\begin{enumerate}
+  \item \textbf{Chia tập fit và validation.} File train được chia thành \textbf{140.273} dòng học (fit) và \textbf{35.068} dòng validation bằng \code{StratifiedGroupKFold} (5 fold, seed 42, lấy một fold làm validation). Phép chia giữ tỷ lệ các lớp như nhau ở hai phần (\textit{stratified}), đồng thời coi các dòng có vector đặc trưng giống hệt nhau là một nhóm và luôn đặt cả nhóm về cùng một phía (\textit{group}), để validation không chứa bản sao của dữ liệu huấn luyện. Tập test giữ nguyên \textbf{82.332} dòng.
+  \item \textbf{Đặc trưng số.} Bỏ \code{id}, \code{label}, \code{attack\_cat}. Với 39 đặc trưng số: điền giá trị thiếu (nếu có) bằng trung vị, áp dụng $\log(1+x)$ để nén các đặc trưng có phân bố lệch rất mạnh (như số byte, tốc độ bit, có thể chênh nhau nhiều bậc độ lớn), rồi chuẩn hóa về trung bình 0, độ lệch chuẩn 1.
+  \item \textbf{Đặc trưng phân loại.} Mã hóa one-hot \code{proto}, \code{service}, \code{state}: mỗi giá trị xuất hiện trong tập fit có một cột riêng. Giá trị chưa từng gặp trong tập fit được biểu diễn bằng vector toàn 0; ví dụ hai trạng thái \code{ACC} và \code{CLO} chỉ có trong file test (5 dòng).
+  \item \textbf{Chống rò rỉ dữ liệu.} Mọi thống kê (trung vị, trung bình, độ lệch chuẩn, danh sách giá trị one-hot) \textbf{chỉ học từ tập fit}, rồi áp dụng nguyên cho validation và test.
+  \item \textbf{Lưu kết quả.} Tiền xử lý chạy một lần trên \code{ddp-node-0}, lưu ra \code{data.npz} (các ma trận đặc trưng và nhãn), \code{labels.json} (ánh xạ tên lớp sang chỉ số), \code{audit.json} (thống kê kiểm tra) và \code{preprocess.joblib} (bộ tiền xử lý đã fit), rồi được chép nguyên sang \code{ddp-node-1} (Chương~\ref{chap:deployment}).
+\end{enumerate}
+
+Sau tiền xử lý, mỗi mẫu là một vector \textbf{194 chiều}: 39 đặc trưng số đã chuẩn hóa và 155 cột one-hot ứng với 133 giao thức, 13 dịch vụ và 9 trạng thái có trong tập fit.
+% Kiem chung: data.npz co X_train (140273, 194); lop dau cua best.pt co trong so 512 x 194.
+
+\section{Mô hình}\label{sec:model}
+Mô hình là mạng nơ-ron truyền thẳng (MLP) dùng chung cho mọi cấu hình đo:
+\[
+\text{đầu vào (194)} \rightarrow 512 \rightarrow 256 \rightarrow 128 \rightarrow 64 \rightarrow 10 \quad \text{(ReLU giữa các lớp ẩn)}
+\]
+Bốn lớp ẩn có độ rộng giảm dần một nửa (512, 256, 128, 64) với hàm kích hoạt ReLU; lớp ra có 10 nơ-ron, mỗi nơ-ron cho điểm của một lớp. Nhóm chọn MLP vì dữ liệu là bảng đặc trưng có số chiều cố định, mô hình đơn giản, huấn luyện nhanh trên CPU, và đủ nhỏ để mọi máy giữ được một bản sao đầy đủ như yêu cầu của song song dữ liệu (Mục~\ref{sec:parallelism}). Bảng~\ref{tab:params} liệt kê số tham số từng lớp.
+
+\begin{table}[H]
+\centering
+\caption{Số tham số của mô hình MLP}\label{tab:params}
+\begin{tabular}{|l|c|r|}
+\hline
+\textbf{Lớp} & \textbf{Kích thước} & \textbf{Số tham số} \\ \hline
+Linear 1 & $194 \rightarrow 512$ & 99.840 \\ \hline
+Linear 2 & $512 \rightarrow 256$ & 131.328 \\ \hline
+Linear 3 & $256 \rightarrow 128$ & 32.896 \\ \hline
+Linear 4 & $128 \rightarrow 64$  & 8.256 \\ \hline
+Linear 5 (lớp ra) & $64 \rightarrow 10$ & 650 \\ \hline
+\multicolumn{2}{|r|}{\textbf{Tổng}} & \textbf{272.970} \\ \hline
+\end{tabular}
+\end{table}
+
+Mỗi lớp Linear gồm ma trận trọng số và vector bias, ví dụ lớp đầu có $194 \times 512 + 512 = 99.840$ tham số. Toàn bộ mô hình có 272.970 tham số, chiếm khoảng 1,09~MB ở dạng float32. Đây cũng là lượng gradient mà hai máy phải đồng bộ ở mỗi bước huấn luyện.
+
+\section{Hàm mất mát có trọng số lớp}\label{sec:class-weight}
+Vì dữ liệu mất cân bằng mạnh, nhóm dùng \textbf{cross-entropy có trọng số lớp}: lỗi trên một mẫu của lớp hiếm bị phạt nặng hơn lỗi trên một mẫu của lớp đông. Trọng số của lớp $c$ được tính một lần từ số mẫu huấn luyện $n_c$:
+\begin{equation}\label{eq:class-weight}
+w_c \propto \left(\frac{N}{K\, n_c}\right)^{\alpha},
+\end{equation}
+trong đó $N = 140.273$ là số mẫu huấn luyện, $K = 10$ là số lớp. Các trọng số sau đó được nhân chung một hệ số để tổng $\sum_c w_c n_c$ vẫn bằng $N$, tức độ lớn trung bình của loss không đổi. Tham số $\alpha \in [0, 1]$ điều chỉnh mức ưu tiên cho lớp hiếm: $\alpha = 0$ là cross-entropy thường, $\alpha = 1$ là cân bằng hoàn toàn. Bảng~\ref{tab:class-weight} cho thấy với $\alpha$ càng lớn, lớp Worms (104 mẫu huấn luyện) càng được đặt trọng số cao so với lớp Normal (44.800 mẫu). Nhóm dùng $\alpha = 0{,}25$ làm cấu hình gốc, lấy theo mô hình MLP tập trung mà nhóm đã làm trước đó, và thử thêm $\alpha = 0{,}50$ và $0{,}75$ ở Chương~\ref{chap:experiments}.
+
+\begin{table}[H]
+\centering
+\caption{Trọng số lớp theo $\alpha$ (tính từ số mẫu của tập huấn luyện)}\label{tab:class-weight}
+\small
+\begin{tabular}{|l|r|r|r|r|}
+\hline
+\textbf{Lớp} & \textbf{Số mẫu train} & $\alpha = 0{,}25$ & $\alpha = 0{,}50$ & $\alpha = 0{,}75$ \\ \hline
+Normal & 44.800 & 0,84 & 0,67 & 0,49 \\ \hline
+Generic & 32.000 & 0,92 & 0,80 & 0,63 \\ \hline
+Exploits & 26.714 & 0,96 & 0,87 & 0,73 \\ \hline
+Fuzzers & 14.548 & 1,12 & 1,18 & 1,15 \\ \hline
+DoS & 9.811 & 1,23 & 1,44 & 1,54 \\ \hline
+Reconnaissance & 8.393 & 1,28 & 1,56 & 1,73 \\ \hline
+Analysis & 1.600 & 1,94 & 3,57 & 6,01 \\ \hline
+Backdoor & 1.397 & 2,01 & 3,82 & 6,65 \\ \hline
+Shellcode & 906 & 2,24 & 4,74 & 9,20 \\ \hline
+Worms & 104 & 3,84 & 13,99 & 46,65 \\ \hline
+\end{tabular}
+\end{table}
+% Tinh bang unsw/data.py::class_weights voi so mau train trong training.log.
+
+Bốn lớp Analysis, Backdoor, Shellcode và Worms có dưới 2.000 mẫu huấn luyện. Nhóm gọi đây là \textbf{nhóm lớp hiếm} và theo dõi riêng trung bình F1 của bốn lớp này (\textit{F1 nhóm hiếm}), vì macro-F1 của cả 10 lớp có thể vẫn ổn trong khi mô hình gần như bỏ qua các lớp hiếm.
+
+\section{Quy trình huấn luyện và siêu tham số}
+Bộ tối ưu là Adam. Sau mỗi epoch, mô hình được đánh giá trên tập validation; trọng số có \textbf{macro-F1 validation cao nhất} được giữ lại làm checkpoint (\code{best.pt}). Tập test chỉ được đánh giá \textbf{một lần} trên checkpoint đã chọn, để không dùng test vào việc chọn mô hình. Bảng~\ref{tab:hparams} liệt kê các siêu tham số; các giá trị trong ngoặc là những biến thể được thử ở Chương~\ref{chap:experiments}.
+
+% Gia tri tu run_two_nodes.sh, run_all_comparisons.sh va results.json cua cac luot chay.
+\begin{table}[H]
+\centering
+\caption{Siêu tham số huấn luyện}\label{tab:hparams}
+\begin{tabularx}{\linewidth}{|l|X|}
+\hline
+\textbf{Tham số} & \textbf{Giá trị} \\ \hline
+Số epoch & 8 \\ \hline
+Batch toàn cục & 256 (thử thêm 512) \\ \hline
+Batch mỗi rank (2 máy) & 128, là nửa batch toàn cục \\ \hline
+Bộ tối ưu, learning rate & Adam, 0,001 (thử thêm SGD không momentum, 0,01) \\ \hline
+Weight decay (L2) & 0 \\ \hline
+Trọng số lớp $\alpha$ & 0,25 (thử thêm 0,50 và 0,75) \\ \hline
+Cách tạo batch & Xáo trộn ngẫu nhiên (thử thêm cách tạo batch phân tầng) \\ \hline
+Seed chia dữ liệu và huấn luyện & 42 (thử thêm 43) \\ \hline
+Batch khi đánh giá & 4.096 \\ \hline
+Số tham số mô hình & 272.970 ($\approx$ 1,09 MB ở float32) \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Python,caption={Định nghĩa mô hình MLP (trích \code{unsw/architecture.py} và \code{unsw/model.py})},label={lst:mlp}]
+DEFAULT_HIDDEN = 512
+DEFAULT_HIDDEN_LAYERS = 4
+
+def hidden_sizes(hidden=DEFAULT_HIDDEN, hidden_layers=DEFAULT_HIDDEN_LAYERS):
+    # 512 -> 256 -> 128 -> 64: moi lop an giam mot nua
+    return tuple(max(2, hidden // (2 ** i)) for i in range(hidden_layers))
+
+def model(input_dim, hidden=DEFAULT_HIDDEN, hidden_layers=DEFAULT_HIDDEN_LAYERS, n_classes=10):
+    layers = []
+    previous = input_dim
+    for width in hidden_sizes(hidden, hidden_layers):
+        layers.extend([nn.Linear(previous, width), nn.ReLU()])
+        previous = width
+    layers.append(nn.Linear(previous, n_classes))
+    return nn.Sequential(*layers)
+\end{lstlisting}

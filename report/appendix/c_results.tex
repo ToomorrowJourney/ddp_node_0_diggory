@@ -1,0 +1,98 @@
+\chapter{Kết quả chi tiết}\label{app:results}
+
+\section{Diễn biến theo epoch: một máy và hai máy}
+Bảng~\ref{tab:app-history} so sánh từng epoch của mốc một máy (\code{r1\_a025}) và DDP hai máy (\code{r2\_a025}), lấy từ \code{history.csv}. Loss huấn luyện của hai lượt gần như trùng nhau ở mọi epoch, cho thấy hai cấu hình thực hiện cùng một quá trình tối ưu; thời gian validation của hai máy chỉ bằng khoảng một nửa.
+
+% Nguon: outputs/cmp_suite01_r1_a025/history.csv, outputs/cmp_suite01_r2_a025/history.csv
+\begin{table}[H]
+\centering
+\caption{Diễn biến theo epoch của mốc một máy và DDP hai máy ($\alpha = 0{,}25$)}\label{tab:app-history}
+\small\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{|c|c|c|c|c|c|c|c|c|}
+\hline
+ & \multicolumn{4}{c|}{\textbf{1 máy}} & \multicolumn{4}{c|}{\textbf{2 máy}} \\ \hline
+\textbf{Epoch} & \textbf{Loss} & \textbf{Val macro-F1} & \textbf{Train (s)} & \textbf{Val (s)} & \textbf{Loss} & \textbf{Val macro-F1} & \textbf{Train (s)} & \textbf{Val (s)} \\ \hline
+1 & 0,7557 & 0,4880 & 2,75 & 0,180 & 0,7558 & 0,4864 & 2,61 & 0,101 \\ \hline
+2 & 0,6067 & 0,5379 & 3,09 & 0,189 & 0,6073 & 0,5333 & 2,98 & 0,098 \\ \hline
+3 & 0,5794 & 0,5382 & 3,12 & 0,189 & 0,5796 & 0,5371 & 3,02 & 0,096 \\ \hline
+4 & 0,5658 & 0,5522 & 3,15 & 0,180 & 0,5662 & 0,5513 & 3,04 & 0,106 \\ \hline
+5 & 0,5558 & 0,5725 & 3,15 & 0,193 & 0,5561 & 0,5688 & 3,11 & 0,096 \\ \hline
+6 & 0,5497 & 0,5725 & 3,13 & 0,181 & 0,5499 & 0,5729 & 3,11 & 0,098 \\ \hline
+7 & 0,5457 & 0,5686 & 3,16 & 0,176 & 0,5448 & 0,5713 & 3,10 & 0,096 \\ \hline
+8 & 0,5395 & \textbf{0,5815} & 3,18 & 0,182 & 0,5395 & \textbf{0,5746} & 3,11 & 0,096 \\ \hline
+\textbf{Tổng} & & & \textbf{24,73} & \textbf{1,47} & & & \textbf{24,08} & \textbf{0,79} \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Kết quả từng lớp trên validation}
+% Nguon: validation_per_class.csv cua hai luot
+\begin{table}[H]
+\centering
+\caption{Precision, recall, F1 từng lớp trên validation của mốc một máy và DDP hai máy ($\alpha = 0{,}25$)}\label{tab:app-val-class}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|l|r|c|c|c|c|c|c|}
+\hline
+ & & \multicolumn{3}{c|}{\textbf{1 máy}} & \multicolumn{3}{c|}{\textbf{2 máy}} \\ \hline
+\textbf{Lớp} & \textbf{Số mẫu} & \textbf{P} & \textbf{R} & \textbf{F1} & \textbf{P} & \textbf{R} & \textbf{F1} \\ \hline
+Normal & 11.200 & 0,979 & 0,841 & 0,905 & 0,983 & 0,831 & 0,901 \\ \hline
+Analysis & 400 & 0,440 & 0,185 & 0,261 & 0,418 & 0,185 & 0,256 \\ \hline
+Backdoor & 349 & 0,579 & 0,095 & 0,163 & 0,522 & 0,103 & 0,172 \\ \hline
+DoS & 2.453 & 0,353 & 0,486 & 0,409 & 0,351 & 0,499 & 0,412 \\ \hline
+Exploits & 6.679 & 0,700 & 0,719 & 0,710 & 0,704 & 0,707 & 0,706 \\ \hline
+Fuzzers & 3.636 & 0,630 & 0,826 & 0,715 & 0,624 & 0,825 & 0,710 \\ \hline
+Generic & 8.000 & 1,000 & 0,977 & 0,988 & 1,000 & 0,978 & 0,988 \\ \hline
+Reconnaissance & 2.098 & 0,820 & 0,797 & 0,808 & 0,810 & 0,805 & 0,808 \\ \hline
+Shellcode & 227 & 0,513 & 0,780 & 0,619 & 0,474 & 0,833 & 0,604 \\ \hline
+Worms & 26 & 0,312 & 0,192 & 0,238 & 0,185 & 0,192 & 0,189 \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Kết quả từng lớp trên tập test của cấu hình được chọn}
+Bảng~\ref{tab:app-test-class} là kết quả của lượt \code{two\_nodes\_official\_s42\_a050} (DDP hai máy, $\alpha = 0{,}50$) trên tập test chính thức. FN là số mẫu của lớp bị đoán sai sang lớp khác; FP là số mẫu của lớp khác bị đoán nhầm thành lớp này.
+
+% Nguon: outputs/two_nodes_official_s42_a050/test_per_class.csv
+\begin{table}[H]
+\centering
+\caption{Kết quả từng lớp trên tập test (DDP hai máy, $\alpha = 0{,}50$)}\label{tab:app-test-class}
+\small
+\begin{tabular}{|l|r|c|c|c|r|r|l|}
+\hline
+\textbf{Lớp} & \textbf{Số mẫu} & \textbf{P} & \textbf{R} & \textbf{F1} & \textbf{FN} & \textbf{FP} & \textbf{Hay bị đoán thành} \\ \hline
+Normal & 37.000 & 0,997 & 0,589 & 0,741 & 15.189 & 62 & Fuzzers \\ \hline
+Analysis & 677 & 0,000 & 0,000 & 0,000 & 677 & 2.305 & DoS \\ \hline
+Backdoor & 583 & 0,238 & 0,041 & 0,070 & 559 & 77 & DoS \\ \hline
+DoS & 4.089 & 0,326 & 0,671 & 0,438 & 1.346 & 5.684 & Exploits \\ \hline
+Exploits & 11.132 & 0,750 & 0,638 & 0,690 & 4.025 & 2.366 & DoS \\ \hline
+Fuzzers & 6.062 & 0,250 & 0,727 & 0,372 & 1.655 & 13.213 & DoS \\ \hline
+Generic & 18.871 & 1,000 & 0,962 & 0,981 & 712 & 2 & Exploits \\ \hline
+Reconnaissance & 3.496 & 0,915 & 0,797 & 0,852 & 711 & 258 & DoS \\ \hline
+Shellcode & 378 & 0,254 & 0,791 & 0,384 & 79 & 880 & Fuzzers \\ \hline
+Worms & 44 & 0,173 & 0,591 & 0,268 & 18 & 124 & Exploits \\ \hline
+\multicolumn{4}{|r|}{\textbf{Accuracy / Macro-F1}} & \multicolumn{4}{l|}{\textbf{69,67\% / 0,4796}} \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Kết quả từng lớp trên tập test của checkpoint Web Demo (\code{r2\_stratified})}
+Bảng~\ref{tab:app-test-webdemo} trình bày chi tiết kết quả đánh giá đúng một lần của checkpoint mặc định dùng cho cụm suy luận Cloud-Native (\path{cmp_suite01_r2_stratified/best.pt}, epoch~8, SHA-256 \code{0c09a92e3a3b31ef}) trên toàn bộ 82.332 mẫu của tập test chính thức. Thời gian suy luận cả tập test trên CPU chỉ 0,42~s ($\approx 195.000$~mẫu/s). Đáng chú ý, dù lớp hiếm \code{Analysis} có recall bằng 0\% do độ lệch phân phối dữ liệu giữa tệp train và tệp test, \textbf{0/677 mẫu \code{Analysis} bị bỏ lọt thành \code{Normal}} (539 mẫu bị xếp vào \code{DoS} và 138 mẫu vào \code{Exploits}), tức hệ thống vẫn phát cảnh báo tấn công đầy đủ.
+
+% Nguon: outputs/cmp_suite01_r2_stratified/heldout_test.json va test_per_class.csv
+\begin{table}[H]
+\centering
+\caption{Kết quả từng lớp trên tập test (82.332 mẫu) của checkpoint Web Demo \code{cmp\_suite01\_r2\_stratified/best.pt}}\label{tab:app-test-webdemo}
+\small
+\begin{tabular}{|l|r|c|c|c|r|r|l|}
+\hline
+\textbf{Lớp} & \textbf{Số mẫu} & \textbf{P} & \textbf{R} & \textbf{F1} & \textbf{FN} & \textbf{FP} & \textbf{Hay bị đoán thành} \\ \hline
+Normal & 37.000 & 0,990 & 0,647 & 0,782 & 13.066 & 255 & Fuzzers \\ \hline
+Analysis (hiếm) & 677 & 0,000 & 0,000 & 0,000 & 677 & 1.168 & DoS \\ \hline
+Backdoor (hiếm) & 583 & 0,211 & 0,041 & 0,069 & 559 & 90 & DoS \\ \hline
+DoS & 4.089 & 0,327 & 0,581 & 0,419 & 1.714 & 4.885 & Exploits \\ \hline
+Exploits & 11.132 & 0,646 & 0,680 & 0,662 & 3.564 & 4.157 & DoS \\ \hline
+Fuzzers & 6.062 & 0,248 & 0,567 & 0,345 & 2.624 & 10.423 & DoS \\ \hline
+Generic & 18.871 & 1,000 & 0,963 & 0,981 & 704 & 4 & Exploits \\ \hline
+Reconnaissance & 3.496 & 0,796 & 0,850 & 0,822 & 525 & 760 & DoS \\ \hline
+Shellcode (hiếm) & 378 & 0,153 & 0,847 & 0,259 & 58 & 1.778 & Fuzzers \\ \hline
+Worms (hiếm) & 44 & 0,467 & 0,159 & 0,237 & 37 & 8 & Exploits \\ \hline
+\multicolumn{4}{|r|}{\textbf{Accuracy / Macro-F1 / Rare F1}} & \multicolumn{4}{l|}{\textbf{71,42\% / 0,4576 / 0,1412 (0,42~s CPU)}} \\ \hline
+\end{tabular}
+\end{table}

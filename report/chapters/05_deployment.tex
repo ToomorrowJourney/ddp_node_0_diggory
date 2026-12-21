@@ -1,0 +1,189 @@
+\chapter{Triển khai}\label{chap:deployment}
+
+Chương này mô tả các bước nhóm đã thực hiện trên AWS Console và trên hai máy ảo, theo đúng thứ tự làm. Mỗi bước gồm thao tác, cách kiểm tra kết quả và lỗi gặp phải (nếu có). Các giá trị cấu hình được tổng hợp ở Bảng~\ref{tab:infra} và Bảng~\ref{tab:sg}.
+
+\section{Đăng ký tài khoản và kiểm tra gói Free plan}
+Nhóm đăng ký một tài khoản AWS dùng chung. Luồng đăng ký \textit{Sign up for AWS (advanced)} yêu cầu xác minh thẻ thanh toán và liên tục báo lỗi \code{880104} ở bước \textit{Billing Information}, dù thẻ đang hoạt động và đã bật thanh toán trực tuyến, quốc tế. Nhóm chuyển sang luồng đăng ký mới \textit{Sign up for AWS (new)}, không yêu cầu thẻ, và tạo được tài khoản.
+
+Sau khi đăng nhập, nhóm kiểm tra trong \textit{AWS Settings $\rightarrow$ Billing}: tài khoản ở gói \textbf{Free plan}, có \textbf{100 USD credit} dùng trong \textbf{182 ngày}, số tiền phải trả là 0 USD. Luồng đăng ký mới tự gán Region cho tài khoản là \textbf{Sydney (\code{ap-southeast-2})}, nên mọi tài nguyên đều được tạo ở Region này.
+
+
+\section{Tạo máy ảo thứ nhất}
+Trong \textit{EC2 $\rightarrow$ Launch instance}, nhóm chọn:
+\begin{itemize}
+  \item \textbf{Name}: \code{ddp-node-0}.
+  \item \textbf{AMI}: Ubuntu Server 24.04 LTS, 64-bit (x86), nhãn \textit{Free tier eligible}.
+  \item \textbf{Instance type}: \code{m7i-flex.large} (2 vCPU, 8 GiB RAM), nhãn \textit{Free tier eligible}. Nhóm chọn loại này thay vì loại nhỏ hơn để có đủ RAM cho Ubuntu, VS Code Server và PyTorch.
+  \item \textbf{Key pair}: tạo mới, loại ED25519, định dạng \code{.pem}. Trình duyệt tải file khóa riêng tư về laptop của người quản trị; AWS chỉ cho tải file này một lần.
+  \item \textbf{Network settings}: VPC mặc định, subnet cụ thể ở \code{ap-southeast-2c} (để máy thứ hai đặt cùng subnet), \textit{Auto-assign public IP} = Enable, tạo Security Group mới tên \code{ddp-workers} với một luật SSH (TCP 22) từ IPv4 công khai của laptop kèm \code{/32}.
+  \item \textbf{Storage}: một ổ \code{gp3}, tăng từ 8 lên \textbf{20 GiB} để chứa môi trường Python, PyTorch và dữ liệu.
+\end{itemize}
+Máy chuyển sang trạng thái \textit{Running} và đạt \textit{3/3 status checks passed} sau vài phút.
+
+
+\section{Kết nối SSH và VS Code Remote-SSH}
+Nhóm kiểm tra theo hai bước tách biệt: đường TCP tới cổng 22, rồi mới đến đăng nhập bằng khóa.
+\begin{lstlisting}[caption={Kiểm tra cổng 22 và đăng nhập SSH từ PowerShell trên laptop},label={lst:ssh}]
+Test-NetConnection -ComputerName <IP_CONG_KHAI_NODE_0> -Port 22
+ssh -o IdentitiesOnly=yes -i "<duong_dan>\ddp-node-0-sydney.pem" ubuntu@<IP_CONG_KHAI_NODE_0>
+\end{lstlisting}
+Khi đăng nhập được, nhóm lưu thông tin máy vào file cấu hình SSH để VS Code dùng lại:
+\begin{lstlisting}[caption={Mục cấu hình trong \code{\textasciitilde/.ssh/config} trên laptop},label={lst:sshconfig}]
+Host ddp-node-0
+    HostName <IP_CONG_KHAI_NODE_0>
+    User ubuntu
+    IdentityFile "<duong_dan>/ddp-node-0-sydney.pem"
+    IdentitiesOnly yes
+\end{lstlisting}
+Trong VS Code, \textit{Remote-SSH: Connect to Host $\rightarrow$ ddp-node-0} mở một cửa sổ mới chạy trên EC2; lệnh \code{whoami} và \code{hostname -I} trả về \code{ubuntu} và \code{172.31.31.153}, xác nhận đã vào đúng máy.
+
+\section{Tạo máy ảo thứ hai và mở kết nối nội bộ}
+Máy thứ hai được tạo bằng \textit{Actions $\rightarrow$ Image and templates $\rightarrow$ Launch more like this} từ \code{ddp-node-0}, đặt tên \code{ddp-node-1}, kiểm tra lại cùng key pair, cùng subnet \code{ap-southeast-2c}, cùng Security Group \code{ddp-workers} và ổ 20 GiB (dung lượng ổ có thể bị trả về mặc định của AMI). Máy nhận IP nội bộ \code{172.31.27.44}.
+
+
+Để hai máy liên lạc được cho DDP, nhóm thêm vào \code{ddp-workers} luật \textit{All TCP} với nguồn là chính \code{ddp-workers} (Bảng~\ref{tab:sg}). Sau đó kiểm tra TCP qua IP nội bộ theo cả hai chiều, dùng cổng 22 vì đã có dịch vụ SSH lắng nghe sẵn:
+\begin{lstlisting}[language=bash,caption={Kiểm tra kết nối nội bộ giữa hai máy},label={lst:tcp}]
+# tren ddp-node-1, thu toi node 0
+timeout 5 bash -c 'head -n 1 < /dev/tcp/172.31.31.153/22'
+# tren ddp-node-0, thu toi node 1
+timeout 5 bash -c 'head -n 1 < /dev/tcp/172.31.27.44/22'
+\end{lstlisting}
+Cả hai lệnh đều in dòng \code{SSH-2.0-OpenSSH\ldots}, nghĩa là kết nối TCP qua mạng nội bộ đã thông ở cả hai chiều.
+
+
+\section{Cấp quyền truy cập cho thành viên}
+Mỗi thành viên tự tạo cặp khóa trên laptop của mình và chỉ gửi cho người quản trị \textbf{khóa công khai}, IPv4 công khai và tên đăng nhập muốn dùng:
+\begin{lstlisting}[caption={Thành viên tạo khóa và lấy thông tin (PowerShell trên laptop của thành viên)},label={lst:memberkey}]
+ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\ddp_lab_ed25519" -C "ddp-lab"
+Get-Content "$env:USERPROFILE\.ssh\ddp_lab_ed25519.pub"
+curl.exe -4 -fsS https://checkip.amazonaws.com
+\end{lstlisting}
+Người quản trị thêm một luật SSH từ IPv4 \code{/32} của thành viên vào \code{ddp-workers} (áp dụng cho cả hai máy), rồi tạo tài khoản trên \textbf{từng máy}:
+\begin{lstlisting}[language=bash,caption={Tạo tài khoản và gắn khóa công khai cho thành viên (chạy trên mỗi máy)},label={lst:adduser}]
+sudo adduser --disabled-password --gecos "" ddp-member1 &&
+  sudo install -d -m 700 -o ddp-member1 -g ddp-member1 /home/ddp-member1/.ssh &&
+  sudo -u ddp-member1 sh -c 'umask 077; cat >> /home/ddp-member1/.ssh/authorized_keys' <<'KEY'
+ssh-ed25519 AAAA... ddp-lab
+KEY
+\end{lstlisting}
+Thành viên thêm hai mục \code{Host} vào file cấu hình SSH của mình (tương tự Mã nguồn~\ref{lst:sshconfig}) và tự kết nối VS Code vào cả hai máy. Việc bàn giao được coi là xong khi \code{whoami} và \code{hostname -I} trên mỗi cửa sổ trả về đúng tài khoản và đúng IP nội bộ.
+
+\section{Chuẩn bị môi trường Python}
+Mỗi thành viên làm việc trong thư mục nhà của tài khoản mình, nên môi trường Python được cài vào một môi trường ảo (\textit{virtual environment}) ngay trong thư mục mã nguồn, không cần \code{sudo}. Máy chưa cài gói \code{python3.12-venv} nên lệnh \code{venv} thông thường không tạo được \code{pip}, và tài khoản thành viên không có quyền \code{sudo} để cài gói này; vì vậy nhóm tạo môi trường bằng \code{--without-pip} rồi cài \code{pip} bằng script \code{get-pip.py}. PyTorch được cài từ kho bản dành cho CPU của PyTorch để tránh tải các thư viện CUDA không dùng tới (Mã nguồn~\ref{lst:env}). Lệnh này chạy trên cả hai máy.
+\begin{lstlisting}[language=bash,caption={Tạo môi trường Python trên mỗi máy (không cần sudo)},label={lst:env}]
+cd ~/cyberattack_detection
+python3 -m venv --without-pip .venv-ddp &&
+  curl -fL https://bootstrap.pypa.io/get-pip.py -o /tmp/get-pip.py &&
+  .venv-ddp/bin/python /tmp/get-pip.py &&
+  .venv-ddp/bin/python -m pip install numpy pandas scikit-learn joblib &&
+  .venv-ddp/bin/python -m pip install torch \
+      --index-url https://download.pytorch.org/whl/cpu &&
+  .venv-ddp/bin/python -c 'import torch, torch.distributed as d;
+print(torch.__version__, d.is_gloo_available())'
+\end{lstlisting}
+Môi trường ban đầu trong giai đoạn chạy \code{suite01} dùng Python 3.12.3 và PyTorch \code{2.15.0+cpu}, backend Gloo khả dụng (phiên bản PyTorch cũng được trainer ghi vào \code{results.json} của mỗi lượt chạy). Hai máy phải dùng cùng phiên bản PyTorch vì các tiến trình trao đổi tensor trực tiếp với nhau qua Gloo. Ở giai đoạn mở rộng (kiểm định DDP 3 seed ở Mục~\ref{sec:multiseed} và triển khai cụm Cloud-Native ở Chương~\ref{chap:cloud-native}), nhóm đã nâng cấp đồng bộ PyTorch từ \code{2.15.0+cpu} lên \textbf{\code{2.16.0+cpu}} trên cả hai máy, mở rộng sống ổ đĩa EBS của \code{ddp-node-0} từ 20~GiB lên \textbf{30~GiB} (\code{vol-0dd8ccf4b00bb4e2b}) và cài đặt \textbf{Docker 29.10.2} kèm \textbf{Docker Compose v5.8.1} để dựng cụm 8 container.
+
+
+\section{Chuẩn bị và đồng bộ dữ liệu}
+Dữ liệu chỉ được tiền xử lý \textbf{một lần trên \code{ddp-node-0}} (rank~0), sau đó sao chép nguyên văn sang \code{ddp-node-1}. Cách này bảo đảm hai rank dùng đúng cùng một phép chia train/validation và cùng bộ chuẩn hóa, thay vì mỗi máy tự tính lại và có thể lệch nhau. Lệnh \code{prepare} đọc hai file CSV chính thức của UNSW-NB15, chia train/validation theo seed và ghi kết quả ra một thư mục (Mã nguồn~\ref{lst:prepare}).
+\begin{lstlisting}[language=bash,caption={Tiền xử lý dữ liệu trên ddp-node-0},label={lst:prepare}]
+cd ~/cyberattack_detection
+.venv-ddp/bin/python -m unsw.run prepare --seed 42 \
+  --train-csv 'CSV Files/Training and Testing Sets/UNSW_NB15_training-set.csv' \
+  --test-csv  'CSV Files/Training and Testing Sets/UNSW_NB15_testing-set.csv' \
+  --output /tmp/unsw-ddp-official
+\end{lstlisting}
+Thư mục kết quả có bốn file: \code{data.npz} (các mảng đặc trưng và nhãn đã tiền xử lý, khoảng 11~MB), \code{labels.json} (ánh xạ 10 lớp), \code{audit.json} (số mẫu từng lớp, số dòng của từng tập, số dòng test trùng với train) và \code{preprocess.joblib} (bộ tiền xử lý đã fit). File \code{audit.json} xác nhận các con số ở Chương~\ref{chap:data}: 175.341 dòng train gốc, chia thành 140.273 dòng train và 35.068 dòng validation, 82.332 dòng test, 8.541 dòng test trùng đặc trưng với train.
+
+Để chép dữ liệu sang rank~1, nhóm tạo trên \code{ddp-node-0} một cặp khóa SSH riêng \code{ddp\_sync\_ed25519} có passphrase, gắn khóa công khai vào tài khoản trên \code{ddp-node-1} theo cách ở Mã nguồn~\ref{lst:adduser}. Kết nối này đi qua IP nội bộ, được luật \textit{All TCP} từ chính \code{ddp-workers} cho phép, nên không cần mở thêm luật nào ra Internet. Mã nguồn của trainer và launcher cũng được chép theo cùng đường này để hai máy luôn chạy cùng một phiên bản.
+\begin{lstlisting}[language=bash,caption={Đồng bộ dữ liệu và mã nguồn từ ddp-node-0 sang ddp-node-1},label={lst:sync}]
+SSH='ssh -i ~/.ssh/ddp_sync_ed25519 -o IdentitiesOnly=yes'
+# du lieu da tien xu ly
+rsync -aP -e "$SSH" /tmp/unsw-ddp-official/ \
+  <tai_khoan>@172.31.27.44:/tmp/unsw-ddp-official/
+# trainer va cac script chay
+cd ~/cyberattack_detection && S=archive/distributed_training_starter
+rsync -aPR -e "$SSH" $S/src/train_baseline.py $S/run_two_nodes.sh \
+  $S/run_all_comparisons.sh <tai_khoan>@172.31.27.44:~/cyberattack_detection/
+\end{lstlisting}
+Trên \code{ddp-node-1}, nhóm chạy thử trainer với tham số \code{--help}: nếu in ra danh sách tham số thì mã nguồn và môi trường đã khớp. Trước khi train, trainer cũng tự kiểm tra lại số lớp, số chiều đầu vào và kích thước từng tập trong \code{data.npz}, và dừng ngay nếu dữ liệu trên hai máy không giống nhau.
+
+\section{Chạy huấn luyện phân tán}
+\subsection{Script khởi chạy}
+Để không phải gõ lại một lệnh \code{torchrun} dài trên hai máy, nhóm viết script \code{run\_two\_nodes.sh}. Script đọc hostname để tự xác định rank: máy \code{ip-172-31-31-153} là rank~0, máy \code{ip-172-31-27-44} là rank~1. Nhờ vậy, \textbf{cùng một lệnh} được chạy trên cả hai máy. Phần chính của script được trình bày ở Mã nguồn~\ref{lst:launcher}.
+\begin{lstlisting}[language=bash,caption={Phần chính của run\_two\_nodes.sh},label={lst:launcher}]
+case "$(hostname -s)" in
+  ip-172-31-31-153) NODE_RANK=0 ;;
+  ip-172-31-27-44)  NODE_RANK=1 ;;
+  *) echo "Hostname la: $(hostname -s)" >&2; exit 1 ;;
+esac
+export OMP_NUM_THREADS=${DDP_THREADS:-1} MKL_NUM_THREADS=${DDP_THREADS:-1}
+launch=(--nnodes=2 --nproc-per-node=1 --node-rank="$NODE_RANK"
+        --master-addr=172.31.31.153 --master-port="${DDP_PORT:-29500}")
+[[ ${DDP_SINGLE:-0} == 1 ]] && launch=(--standalone --nproc-per-node=1)
+exec "$PY" -m torch.distributed.run "${launch[@]}" \
+  -m archive.distributed_training_starter.src.train_baseline \
+  --device cpu --seed "${DDP_SEED:-42}" --epochs "${DDP_EPOCHS:-8}" \
+  --alpha "${DDP_ALPHA:-0.50}" --global-batch-size "${DDP_BATCH:-256}" \
+  --optimizer "${DDP_OPTIMIZER:-adam}" --lr "${DDP_LR:-0.001}" \
+  --sync-interval "${DDP_SYNC_INTERVAL:-1}" \
+  --sampling "${DDP_SAMPLING:-shuffle}" \
+  --data "${DDP_DATA:-/tmp/unsw-ddp-official/data.npz}" ... \
+  --output "archive/distributed_training_starter/outputs/${DDP_RUN}"
+\end{lstlisting}
+Các điểm cần lưu ý:
+\begin{itemize}
+  \item \code{--master-addr} là IP \textbf{nội bộ} của \code{ddp-node-0}. Rank~1 kết nối tới địa chỉ này ở cổng rendezvous (mặc định 29500), sau đó Gloo mở thêm các kết nối TCP giữa hai máy. Tất cả đều nằm trong luật \textit{All TCP} từ chính \code{ddp-workers}.
+  \item Mỗi máy chạy \textbf{một tiến trình} với \code{OMP\_NUM\_THREADS=1}, tức hai rank dùng tổng cộng hai luồng CPU.
+  \item \code{DDP\_SINGLE=1} chuyển sang chế độ một tiến trình (\code{--standalone}) để chạy mốc so sánh trên một máy. Mốc này dùng \code{DDP\_THREADS=2} để có cùng tổng số luồng CPU như cấu hình hai máy, nhờ vậy phép so sánh chỉ khác ở việc chia dữ liệu qua mạng.
+  \item Các tham số thí nghiệm (trọng số lớp \code{DDP\_ALPHA}, batch toàn cục, cách tạo batch, optimizer, tần suất đồng bộ, seed) được truyền bằng biến môi trường. Hai máy phải đặt cùng giá trị cho cùng một lượt chạy.
+\end{itemize}
+
+\subsection{Chạy một lượt và chạy cả bộ so sánh}
+Một lượt huấn luyện hai máy được chạy bằng cùng một dòng lệnh trên hai terminal, mỗi terminal mở vào một máy (Mã nguồn~\ref{lst:ddp2}). Rank~0 đợi tới khi rank~1 tham gia rồi cả hai cùng bắt đầu. Mốc một máy chỉ chạy trên \code{ddp-node-0} (Mã nguồn~\ref{lst:ddp1}).
+\begin{lstlisting}[language=bash,caption={Chạy DDP hai máy (cùng một lệnh trên mỗi máy)},label={lst:ddp2}]
+DDP_ALPHA=0.50 DDP_RUN=two_nodes_official_s42_a050 \
+  bash ~/cyberattack_detection/archive/distributed_training_starter/run_two_nodes.sh
+\end{lstlisting}
+\begin{lstlisting}[language=bash,caption={Chạy mốc một tiến trình (chỉ trên ddp-node-0)},label={lst:ddp1}]
+DDP_SINGLE=1 DDP_THREADS=2 DDP_ALPHA=0.25 DDP_TEST=0 DDP_RUN=cmp_r1_a025 \
+  bash ~/cyberattack_detection/archive/distributed_training_starter/run_two_nodes.sh
+\end{lstlisting}
+Để chạy liên tục nhiều cấu hình, nhóm viết thêm script \code{run\_all\_comparisons.sh} và chạy \code{bash run\_all\_comparisons.sh suite01} trên cả hai máy. Script chạy tuần tự 10 lượt: rank~0 chạy mốc một tiến trình, sau đó hai máy cùng chạy 9 lượt DDP. Mỗi lượt DDP dùng một cổng rendezvous riêng trong dải 29611--29619, để lượt sau không bị lỗi cổng đang bận do lượt trước chưa giải phóng. Khi xong, rank~0 tổng hợp kết quả các lượt vào file \code{comparison\_suite01.csv}. Danh sách cấu hình và kết quả được trình bày ở Chương~\ref{chap:experiments}.
+
+\subsection{Kiểm tra lượt chạy}
+Rank~0 ghi toàn bộ kết quả của một lượt vào thư mục \code{outputs/<DDP\_RUN>}: \code{training.log}, \code{history.csv} (thời gian và độ đo theo epoch), \code{results.json}, checkpoint \code{best.pt} và các file ma trận nhầm lẫn, chỉ số từng lớp trên validation và test. Đoạn đầu file log của lượt \code{two\_nodes\_official\_s42\_a050} (Mã nguồn~\ref{lst:log}) cho thấy hai tiến trình đã kết nối thành công: \code{World size=2}, \code{backend=gloo}, chạy trên CPU.
+\begin{lstlisting}[caption={Trích log rank 0 của lượt two\_nodes\_official\_s42\_a050 (đã rút gọn)},label={lst:log}]
+[2026-12-07 10:56:06] [Rank 0] Split=alternate data=/tmp/unsw-ddp-official/data.npz
+    seed=42 rows={'train': 140273, 'val': 35068, 'test': 82332} features=194
+[2026-12-07 10:56:06] [Rank 0] World size=2 device=cpu backend=gloo global batch=256
+[2026-12-07 10:56:09] [Rank 0] Epoch 1/8 train_loss=0.8989 val_macro_f1=0.4988
+    train_seconds=2.73 rows_per_second=51468
+...
+[2026-12-07 10:56:31] [Rank 0] Epoch 8/8 train_loss=0.6468 val_macro_f1=0.5734
+    train_seconds=3.09 rows_per_second=45343
+[2026-12-07 10:56:31] [Rank 0] Best epoch=7 setup=1.28s training wall=24.86s
+\end{lstlisting}
+
+
+\section{Các lỗi gặp phải và cách xử lý}
+\begin{table}[H]
+\centering
+\caption{Lỗi khi triển khai và cách xử lý}\label{tab:errors}
+\small
+\begin{tabularx}{\linewidth}{|X|X|X|}
+\hline
+\textbf{Hiện tượng} & \textbf{Nguyên nhân} & \textbf{Cách xử lý} \\ \hline
+Đăng ký AWS báo lỗi \code{880104} ở bước Billing Information & Không xác minh được thẻ thanh toán (mã lỗi không nêu rõ lý do) & Dùng luồng đăng ký mới \textit{Sign up for AWS (new)}, không yêu cầu thẻ \\ \hline
+Chọn nguồn SSH là \textit{My IP} nhưng AWS điền địa chỉ IPv6 & Trình duyệt kết nối tới AWS qua IPv6, trong khi SSH đi qua IPv4 & Lấy IPv4 bằng \code{curl.exe -4} \path{https://checkip.amazonaws.com}, nhập thủ công kèm \code{/32} \\ \hline
+SSH báo \textit{Connection timed out} & IPv4 công khai của laptop đổi khi đổi mạng Wi-Fi, không còn khớp luật SSH & Kiểm tra lại IP nguồn, sửa luật SSH trong \code{ddp-workers} \\ \hline
+Lệnh SSH cũ không còn dùng được sau khi bật lại máy & IP công khai tự cấp của EC2 đổi sau mỗi lần Stop/Start & Lấy IP mới trên Console, cập nhật \code{HostName} trong file cấu hình SSH \\ \hline
+Tên key pair trên AWS không khớp file \code{.pem} trên laptop & File khóa bị đổi tên, nhầm giữa nhiều lần tạo khóa & Đối chiếu fingerprint; cuối cùng tạo key pair mới khi tạo lại máy \\ \hline
+Lỡ chọn \textit{Terminate} thay vì \textit{Stop} & Hai lệnh nằm cạnh nhau trong menu \textit{Instance state} & Tạo lại \code{ddp-node-0} với cùng cấu hình; từ đó chỉ dùng \textit{Stop} \\ \hline
+OpenSSH trên Windows báo \code{UNPROTECTED PRIVATE KEY FILE} & File \code{.pem} cho phép nhóm \textit{Users}, \textit{Authenticated Users} đọc & Dùng \code{icacls} bỏ quyền kế thừa và gỡ quyền của hai nhóm này \\ \hline
+Tạo tài khoản thành viên bị lỗi & Tên tài khoản có chữ hoa và không thống nhất giữa các dòng lệnh & Dùng tên viết thường, thống nhất ở mọi chỗ (ví dụ \code{ddp-member1}) \\ \hline
+Rank 1 báo lỗi import \path{from cyberattack_detection.unsw} & Trên \code{ddp-node-1} còn bản trainer cũ, khác bản trên \code{ddp-node-0} & Chép lại trainer từ rank~0 bằng \code{scp}/\code{rsync}, kiểm tra bằng lệnh \code{--help} trước khi chạy \\ \hline
+\code{torchrun} báo \code{EADDRINUSE} ở cổng rendezvous & Tiến trình của lượt trước vẫn còn giữ cổng 29500 trên rank~0 & Kiểm tra và dừng tiến trình cũ; khi chạy cả bộ, cấp cho mỗi lượt một cổng riêng (29611--29619) \\ \hline
+Không SSH được từ rank~0 sang rank~1 để chép dữ liệu & Trên rank~0 chưa có khóa nào được rank~1 chấp nhận & Tạo khóa riêng \code{ddp\_sync\_ed25519}, gắn khóa công khai vào tài khoản trên rank~1 \\ \hline
+\end{tabularx}
+\end{table}

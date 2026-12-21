@@ -1,0 +1,111 @@
+% Hinh Ring All-Reduce (N = 3). File duoc sinh bang script; sua truc tiep neu can.
+% Quy uoc: buoc k cua Reduce-Scatter, may Wi gui phan (i-k) mod N cho W(i+1).
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  >={Stealth[length=2.2mm]},
+  cell/.style={draw=black!55, minimum width=0.85cm, minimum height=0.55cm, inner sep=0pt, font=\footnotesize},
+  t0/.style={cell, fill=white},
+  t1/.style={cell, fill=blue!15},
+  t2/.style={cell, fill=blue!60!black, text=white},
+  new/.style={draw=red!80!black, line width=1.2pt},
+  wk/.style={circle, draw=black!70, fill=gray!12, minimum size=0.95cm, font=\small\bfseries},
+]
+% ---------- (a) vong logic ----------
+\begin{scope}[shift={(3.2,3.1)}]
+  \node[wk] (w0) at (90:1.15)  {W0};
+  \node[wk] (w1) at (330:1.15) {W1};
+  \node[wk] (w2) at (210:1.15) {W2};
+  \draw[->, very thick, blue!60!black] (w0) to[bend left=28] (w1);
+  \draw[->, very thick, blue!60!black] (w1) to[bend left=28] (w2);
+  \draw[->, very thick, blue!60!black] (w2) to[bend left=28] (w0);
+  \node[font=\small\bfseries] at (-2.9,1.3) {(a)};
+\end{scope}
+\node[align=left, font=\small, anchor=west, text width=8.2cm] at (6.0,3.1) {%
+  Các máy xếp thành một vòng: W0 $\rightarrow$ W1 $\rightarrow$ W2 $\rightarrow$ W0.\\[2pt]
+  Ở mỗi bước, mọi máy \textbf{đồng thời} gửi một phần gradient ($M/N$ byte) cho máy kế tiếp và nhận một phần từ máy liền trước.\\[2pt]
+  Gradient của máy W$i$ được chia thành $N=3$ phần $a_i, b_i, c_i$.};
+% ---------- (b) trang thai qua tung buoc ----------
+\node[font=\small\bfseries] at (-0.4,0.9) {(b)};
+\node[font=\small] at (1.45,0.25) {Ban đầu};
+\node[font=\scriptsize, text=black!60] at (0.60,-0.15) {$a$};
+\node[font=\scriptsize, text=black!60] at (1.45,-0.15) {$b$};
+\node[font=\scriptsize, text=black!60] at (2.30,-0.15) {$c$};
+\node[t0] at (0.60,-0.60) {$a_0$};
+\node[t0] at (1.45,-0.60) {$b_0$};
+\node[t0] at (2.30,-0.60) {$c_0$};
+\node[t0] at (0.60,-1.15) {$a_1$};
+\node[t0] at (1.45,-1.15) {$b_1$};
+\node[t0] at (2.30,-1.15) {$c_1$};
+\node[t0] at (0.60,-1.70) {$a_2$};
+\node[t0] at (1.45,-1.70) {$b_2$};
+\node[t0] at (2.30,-1.70) {$c_2$};
+\node[font=\small] at (4.60,0.25) {Bước 1};
+\node[font=\scriptsize, text=black!60] at (3.75,-0.15) {$a$};
+\node[font=\scriptsize, text=black!60] at (4.60,-0.15) {$b$};
+\node[font=\scriptsize, text=black!60] at (5.45,-0.15) {$c$};
+\node[t0] at (3.75,-0.60) {$a_0$};
+\node[t0] at (4.60,-0.60) {$b_0$};
+\node[t1, new] at (5.45,-0.60) {$c_{02}$};
+\node[t1, new] at (3.75,-1.15) {$a_{01}$};
+\node[t0] at (4.60,-1.15) {$b_1$};
+\node[t0] at (5.45,-1.15) {$c_1$};
+\node[t0] at (3.75,-1.70) {$a_2$};
+\node[t1, new] at (4.60,-1.70) {$b_{12}$};
+\node[t0] at (5.45,-1.70) {$c_2$};
+\node[font=\small] at (7.75,0.25) {Bước 2};
+\node[font=\scriptsize, text=black!60] at (6.90,-0.15) {$a$};
+\node[font=\scriptsize, text=black!60] at (7.75,-0.15) {$b$};
+\node[font=\scriptsize, text=black!60] at (8.60,-0.15) {$c$};
+\node[t0] at (6.90,-0.60) {$a_0$};
+\node[t2, new] at (7.75,-0.60) {$b_{012}$};
+\node[t1] at (8.60,-0.60) {$c_{02}$};
+\node[t1] at (6.90,-1.15) {$a_{01}$};
+\node[t0] at (7.75,-1.15) {$b_1$};
+\node[t2, new] at (8.60,-1.15) {$c_{012}$};
+\node[t2, new] at (6.90,-1.70) {$a_{012}$};
+\node[t1] at (7.75,-1.70) {$b_{12}$};
+\node[t0] at (8.60,-1.70) {$c_2$};
+\node[font=\small] at (10.90,0.25) {Bước 1};
+\node[font=\scriptsize, text=black!60] at (10.05,-0.15) {$a$};
+\node[font=\scriptsize, text=black!60] at (10.90,-0.15) {$b$};
+\node[font=\scriptsize, text=black!60] at (11.75,-0.15) {$c$};
+\node[t2, new] at (10.05,-0.60) {$a_{012}$};
+\node[t2] at (10.90,-0.60) {$b_{012}$};
+\node[t1] at (11.75,-0.60) {$c_{02}$};
+\node[t1] at (10.05,-1.15) {$a_{01}$};
+\node[t2, new] at (10.90,-1.15) {$b_{012}$};
+\node[t2] at (11.75,-1.15) {$c_{012}$};
+\node[t2] at (10.05,-1.70) {$a_{012}$};
+\node[t1] at (10.90,-1.70) {$b_{12}$};
+\node[t2, new] at (11.75,-1.70) {$c_{012}$};
+\node[font=\small] at (14.05,0.25) {Bước 2};
+\node[font=\scriptsize, text=black!60] at (13.20,-0.15) {$a$};
+\node[font=\scriptsize, text=black!60] at (14.05,-0.15) {$b$};
+\node[font=\scriptsize, text=black!60] at (14.90,-0.15) {$c$};
+\node[t2] at (13.20,-0.60) {$a_{012}$};
+\node[t2] at (14.05,-0.60) {$b_{012}$};
+\node[t2, new] at (14.90,-0.60) {$c_{012}$};
+\node[t2, new] at (13.20,-1.15) {$a_{012}$};
+\node[t2] at (14.05,-1.15) {$b_{012}$};
+\node[t2] at (14.90,-1.15) {$c_{012}$};
+\node[t2] at (13.20,-1.70) {$a_{012}$};
+\node[t2, new] at (14.05,-1.70) {$b_{012}$};
+\node[t2] at (14.90,-1.70) {$c_{012}$};
+\node[font=\small\bfseries] at (-0.35,-0.60) {W0};
+\node[font=\small\bfseries] at (-0.35,-1.15) {W1};
+\node[font=\small\bfseries] at (-0.35,-1.70) {W2};
+\draw[decorate, decoration={brace, amplitude=5pt}, thick] (3.33,0.55) -- (9.03,0.55) node[midway, above=5pt, font=\small\bfseries] {Reduce-Scatter};
+\draw[decorate, decoration={brace, amplitude=5pt}, thick] (9.62,0.55) -- (15.32,0.55) node[midway, above=5pt, font=\small\bfseries] {All-Gather};
+\node[t0] at (0.6,-2.70) {$a_0$};
+\node[anchor=west, font=\footnotesize] at (1.1,-2.70) {gradient cục bộ};
+\node[t1] at (4.3,-2.70) {$a_{01}$};
+\node[anchor=west, font=\footnotesize] at (4.8,-2.70) {tổng một phần ($a_0+a_1$)};
+\node[t2] at (9.6,-2.70) {$a_{012}$};
+\node[anchor=west, font=\footnotesize] at (10.1,-2.70) {tổng đầy đủ};
+\node[t0, new] at (12.9,-2.70) {};
+\node[anchor=west, font=\footnotesize] at (13.4,-2.70) {vừa nhận ở bước này};
+\end{tikzpicture}}
+\caption{Ring All-Reduce với $N = 3$ máy. (a) Các máy xếp thành vòng, mỗi máy chỉ gửi cho máy kế tiếp. (b) Sau $N-1=2$ bước Reduce-Scatter, mỗi máy giữ tổng đầy đủ của đúng một phần; sau $N-1=2$ bước All-Gather, mọi máy đều có đủ cả ba phần đã cộng, tức có cùng gradient tổng.}\label{fig:ring}
+\end{figure}

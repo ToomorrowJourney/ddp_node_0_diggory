@@ -1,0 +1,45 @@
+\chapter{AI Usage Declaration}\label{chap:ai}
+
+Chương này trình bày nhóm đã dùng công cụ AI ở những phần nào của đồ án và dùng như thế nào, sau đó đánh giá ảnh hưởng của AI đến kết quả. Chỉ một phần lịch sử hội thoại với AI ở Pha~1 được lưu lại (Mục~\ref{sec:ai-impact}), nên những phần không còn lịch sử chi tiết chỉ được mô tả trung thực ở mức tổng quát; toàn bộ các thành quả ở Pha~2 (Cloud-Native, DDP 3-seed, Locust Load Test, slide và báo cáo hoàn chỉnh) đều được đối chiếu trực tiếp với tệp log, CSV/JSON và cụm Docker chạy thật trên AWS EC2.
+
+\section{Công cụ AI đã sử dụng}
+\begin{table}[H]
+\centering
+\caption{Các công cụ AI đã sử dụng trong cả hai giai đoạn của đồ án}\label{tab:ai-tools}
+\small
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{3.6cm}|>{\raggedright\arraybackslash}p{4.1cm}|X|}
+\hline
+\textbf{Phần việc} & \textbf{Công cụ AI} & \textbf{Cách sử dụng} \\ \hline
+Hạ tầng AWS (Pha~1) & OpenAI Codex & Trợ lý hướng dẫn từng bước khi đăng ký tài khoản, tạo EC2, Security Group, SSH; đọc ảnh chụp màn hình Console để kiểm tra cấu hình \\ \hline
+Mã nguồn, môi trường và thí nghiệm (Pha~1 DDP) & ChatGPT / GitHub Copilot / OpenAI Codex (không còn lưu lịch sử hội thoại chi tiết) & Hỗ trợ viết trainer DDP (\code{train\_baseline.py}), script chạy hai nút (\code{run\_two\_nodes.sh}, \code{run\_all\_comparisons.sh}) và tổng hợp kết quả \code{suite01} \\ \hline
+Báo cáo gốc (Chương~1--6, Phụ lục) & Claude Code (Claude Opus) & Soạn bản thảo LaTeX từ mã nguồn, log và số liệu thật; vẽ hình TikZ ban đầu; đối chiếu số liệu thực nghiệm \\ \hline
+Mở rộng Cloud-Native, DDP 3-seed, Load Test, Slide và hoàn thiện Báo cáo (Pha~2) & Google Gemini \& Google Antigravity & Hỗ trợ thiết kế kiến trúc Docker/Nginx/Redis/MQTT và endpoint Import CSV, viết script kiểm thử tải Locust và DDP 3-seed, chạy kiểm thử tự động, kiểm duyệt trực quan slide và biên dịch báo cáo hoàn chỉnh từ log và số liệu thật \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Hạ tầng AWS}
+Thành viên phụ trách hạ tầng dùng AI như một người hướng dẫn trong suốt quá trình dựng hạ tầng. Trước tiên, AI đọc mã nguồn của nhóm và tài liệu seminar để tóm tắt những gì nhóm đã làm, rồi giải thích lý thuyết cơ bản (máy ảo, mạng nội bộ, DDP) kèm ví dụ trực quan. Sau đó AI hướng dẫn từng bước một: đăng ký tài khoản, kiểm tra gói Free plan, tạo \code{ddp-node-0}, chọn subnet, cấu hình Security Group, tạo khóa SSH, kết nối VS Code, tạo máy thứ hai và cấp tài khoản cho các thành viên. Ở mỗi bước, thành viên gửi ảnh chụp màn hình AWS Console, AI chỉ ra ô cần sửa trước khi làm tiếp (ví dụ: SSH đang mở cho \textit{Anywhere}, subnet đang để \textit{No preference}, \textit{My IP} điền địa chỉ IPv6 thay vì IPv4).
+
+AI cũng được dùng để dò lỗi, như lỗi \code{880104} khi đăng ký tài khoản, lỗi SSH timeout và lỗi quyền file \code{.pem} trên Windows (Bảng~\ref{tab:errors}), và để ước tính chi phí khi quên Stop máy. Thành viên tự thực hiện mọi thao tác trên Console và trên máy; AI không có quyền truy cập vào tài khoản AWS.
+
+\section{Mã nguồn, môi trường và thí nghiệm}
+Ở Pha~1, trainer DDP (\path{train_baseline.py}), các script \path{run_two_nodes.sh}, \path{run_all_comparisons.sh}, hướng dẫn chạy và các biểu đồ kết quả \code{suite01} được viết với sự hỗ trợ của nhóm công cụ ChatGPT / GitHub Copilot / OpenAI Codex. Nhóm không lưu lại lịch sử hội thoại chi tiết của phần này, nên không thể phân định chính xác từng dòng mã do AI đề xuất hay do thành viên tự viết. Tuy nhiên, mọi lượt chạy đều được thực hiện trực tiếp trên hai máy EC2 của nhóm; các số liệu trong Chương~\ref{chap:experiments} lấy từ log và tệp kết quả do chính các lượt chạy này ghi ra, không do AI tạo.
+
+Ở Pha~2 (mở rộng Cloud-Native và kiểm định bổ sung), nhóm sử dụng \textbf{Google Gemini \& Google Antigravity} làm trợ lý kỹ thuật trực tiếp trên máy ảo \code{ddp-node-0} để nâng cấp kiến trúc Stateless với Redis Pub/Sub SSE, bổ sung luồng Mosquitto MQTT và tuyến \code{POST}~\path{/api/dataset/import}, đóng gói Docker Compose trên hai nút với Nginx \code{least\_conn}, viết kịch bản kiểm thử tải Locust (\path{deploy/locustfile.py}) và kiểm định DDP 3-seed 1--4~vCPU (\path{run_multiseed_scaling.sh}), cũng như viết bổ sung kiểm thử đơn vị trong \path{tests/test_web_demo.py}. Mọi thay đổi mã nguồn đều được thành viên kiểm duyệt, chạy thử trực tiếp trên cụm 2 nút EC2 và xác nhận 100\% bộ kiểm thử tự động (\code{pytest} và smoke test JS) vượt qua.
+
+\section{Báo cáo và bài trình bày}
+Bản thảo báo cáo gốc (Chương~1--6 và các Phụ lục ban đầu) được soạn với sự hỗ trợ của Claude Code chạy trong VS Code trực tiếp trên \code{ddp-node-0}. Thành viên yêu cầu theo từng chương; AI đọc mã nguồn, \code{audit.json}, các tệp \code{results.json}, \code{history.csv}, \code{training.log} và ghi chép dựng hạ tầng để viết nội dung và vẽ các sơ đồ TikZ ban đầu (Ring All-Reduce, kiến trúc AWS, luồng xử lý DDP).
+
+Trong giai đoạn hoàn thiện cuối cùng, \textbf{Google Gemini \& Google Antigravity} hỗ trợ nhóm chụp ảnh bằng chứng trực tiếp từ cụm Docker 2 nút, vẽ lại các biểu đồ 300~DPI không cắt chữ, xây dựng bộ slide thuyết trình chính thức 18+6 trang (\path{docs/slides/slides_final_cloud_native.pdf}), tích hợp Chương~\ref{chap:cloud-native} cùng các sơ đồ TikZ Multi-AZ vào báo cáo LaTeX, biên dịch PDF và kiểm duyệt trực quan từng trang đã render. Thành viên đọc lại toàn bộ nội dung, đối chiếu với thực tế triển khai và chịu trách nhiệm cho bản nộp cuối cùng.
+
+\section{Ảnh hưởng của AI đến bài của nhóm}\label{sec:ai-impact}
+\paragraph{Lợi ích.} AI giúp nhóm, vốn chưa từng dùng AWS hay vận hành cụm Docker đa nút, dựng được hạ tầng an toàn trong thời gian ngắn và hiểu rõ lý do kỹ thuật sau từng cấu hình thay vì thao tác máy móc. Việc gửi ảnh chụp màn hình AWS Console trước mỗi bước giúp phát hiện sớm các lỗi cấu hình nguy hiểm như mở SSH cho mọi địa chỉ. Ở giai đoạn mở rộng và viết báo cáo, AI giúp giữ cấu trúc thống nhất giữa mã nguồn, bộ slide và báo cáo, đồng thời đối chiếu trực tiếp số liệu từ các tệp CSV/JSON thực đo.
+
+\paragraph{Rủi ro và cách nhóm kiểm soát.} AI có thể sinh nội dung nghe hợp lý nhưng lệch với thực tế của nhóm. Hai ví dụ từng xảy ra khi soạn bản thảo đầu:
+\begin{itemize}
+    \item Bản thảo đầu mô tả hạ tầng dùng máy GPU, backend NCCL và Region Singapore theo kế hoạch ban đầu chứ không phải hạ tầng thực tế. Thành viên phát hiện và yêu cầu sửa đúng theo cấu hình thật: CPU, Gloo, Region Sydney, gói Free plan.
+    \item Bản thảo Chương~\ref{chap:data} và~\ref{chap:experiments} ban đầu dựa trên một nhánh mã cũ (191 chiều đầu vào, 10 epoch, không dùng trọng số lớp). Khi kiểm tra tệp kết quả thật trên máy, nhóm phát hiện cấu hình thật là 194 chiều, 8 epoch, có trọng số lớp và đã chỉnh lại toàn bộ.
+\end{itemize}
+Từ kinh nghiệm đó, nhóm duy trì nguyên tắc nhất quán xuyên suốt cả hai giai đoạn: mọi con số, bảng biểu và hình vẽ trong báo cáo phải truy xuất được về một tệp thật trong kho mã nguồn (\code{comparison\_suite01.csv}, \code{multiseed\_scaling\_summary.csv}, \code{heldout\_test.json}, \code{stats\_stats.csv}) hoặc tài liệu trích dẫn chính thống; không sử dụng số liệu phỏng đoán.
+
+\paragraph{Giới hạn của bản khai này.} Ở Pha~1, nhóm chỉ lưu đầy đủ ghi chép hội thoại khi dựng hạ tầng AWS và phiên soạn báo cáo gốc; phần viết mã và chạy thí nghiệm DDP ban đầu không còn lưu lịch sử prompt chi tiết. Để đảm bảo tính minh bạch và khả năng kiểm chứng, toàn bộ mã nguồn, kịch bản tái lập, bộ kiểm thử tự động, tệp kết quả thực đo và cấu hình thật của hai máy ảo EC2 đều được công khai đồng bộ trên kho GitHub của nhóm (Phụ lục~\ref{app:reproduce}), nên độ tin cậy khoa học của các kết luận trong báo cáo hoàn toàn độc lập với công cụ soạn thảo.
