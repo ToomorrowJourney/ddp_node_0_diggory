@@ -1,0 +1,835 @@
+\documentclass[aspectratio=169,10pt,xcolor=table]{beamer}
+\usepackage{iftex}
+\ifPDFTeX
+    \usepackage[T5]{fontenc}
+    \usepackage[utf8]{inputenc}
+\else
+    \usepackage{fontspec}
+    \IfFontExistsTF{Noto Sans}{\setsansfont{Noto Sans}}{\setsansfont{Latin Modern Sans}}
+    \IfFontExistsTF{Noto Sans Mono}{\setmonofont[Scale=0.88]{Noto Sans Mono}}{\setmonofont[Scale=0.88]{DejaVu Sans Mono}}
+\fi
+\usepackage{amsmath,booktabs,graphicx,tikz,array}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+
+% Modern HCMUT Palette
+\definecolor{BKnavy}{HTML}{003B71}
+\definecolor{BKcyan}{HTML}{1488C8}
+\definecolor{BKteal}{HTML}{0F766E}
+\definecolor{BKorange}{HTML}{D97706}
+\definecolor{BKred}{HTML}{B91C1C}
+\definecolor{BKslate}{HTML}{1E293B}
+\definecolor{BKmuted}{HTML}{64748B}
+\definecolor{BKlight}{HTML}{F8FAFC}
+\definecolor{BKtint}{HTML}{EFF6FF}
+\definecolor{BKborder}{HTML}{CBD5E1}
+\definecolor{BKgreenbg}{HTML}{ECFDF5}
+\definecolor{BKamberbg}{HTML}{FFFBEB}
+
+\setbeamercolor{normal text}{fg=BKslate,bg=white}
+\setbeamercolor{structure}{fg=BKnavy}
+\setbeamercolor{frametitle}{fg=white,bg=BKnavy}
+\setbeamercolor{block title}{fg=white,bg=BKnavy}
+\setbeamercolor{block body}{fg=BKslate,bg=BKtint}
+\setbeamercolor{alerted text}{fg=BKorange}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+
+% Sleek Single-Line Frametitle with Cyan Accent Stripe
+\setbeamertemplate{frametitle}{%
+    \nointerlineskip%
+    \begin{beamercolorbox}[wd=\paperwidth,ht=0.86cm,dp=0.22cm,leftskip=7mm,rightskip=7mm]{frametitle}%
+        \usebeamerfont{frametitle}\insertframetitle%
+    \end{beamercolorbox}%
+    \nointerlineskip%
+    \begin{beamercolorbox}[wd=\paperwidth,ht=0.055cm,dp=0pt]{}%
+        \color{BKcyan}\rule{\paperwidth}{0.055cm}%
+    \end{beamercolorbox}%
+}
+
+% Clean Footline supporting Main (01..18) vs Backup (B1..B6)
+\newif\ifinbackup
+\inbackupfalse
+\newcounter{backupnum}
+\newcommand{\startbackup}{%
+    \inbackuptrue%
+    \setcounter{backupnum}{0}%
+}
+\setbeamertemplate{footline}{%
+    \leavevmode%
+    \hbox{%
+        \begin{beamercolorbox}[wd=.82\paperwidth,ht=2.6ex,dp=1.1ex,leftskip=7mm]{}%
+            \color{BKmuted}\scriptsize HCMUT $\vert$ Điện toán đám mây (CO3141) $\vert$ Lớp L01 -- Nhóm 15
+        \end{beamercolorbox}%
+        \begin{beamercolorbox}[wd=.18\paperwidth,ht=2.6ex,dp=1.1ex,rightskip=7mm]{}%
+            \raggedleft\color{BKnavy}\scriptsize\bfseries%
+            \ifinbackup%
+                Phụ lục B\arabic{backupnum}/6%
+            \else%
+                \insertframenumber\ / 18%
+            \fi%
+        \end{beamercolorbox}%
+    }%
+}
+
+\tikzset{
+    s2phase/.style={draw=#1,rounded corners=5pt,fill=#1!5,line width=1.1pt,inner sep=6pt},
+    s2box/.style={draw=#1,rounded corners=3pt,fill=white,align=center,font=\scriptsize,minimum height=0.92cm,text width=2.4cm,line width=0.8pt},
+    s2arr/.style={->,>=Stealth,thick,BKnavy}
+}
+
+% Compact bullet helper inside cards (zero excess vertical bloat)
+\newcommand{\citem}[1]{\par\vspace{2.5pt}\noindent\hangindent=1.05em\hangafter=1{\color{BKcyan}\tiny$\blacktriangleright$}\hspace{4pt}#1}
+
+% Reusable Executive KPI Card (strictly bounded to \linewidth)
+\newcommand{\kpicard}[4]{%
+    \noindent\begin{tikzpicture}
+        \node[
+            draw=#1!40,
+            fill=#1!6,
+            rounded corners=4pt,
+            line width=0.9pt,
+            text width=\linewidth-12pt,
+            inner sep=5.5pt,
+            align=center
+        ] {%
+            {\color{#1}\large\bfseries #2}\\[2pt]
+            {\color{BKslate}\scriptsize\bfseries #3}\\[1.5pt]
+            {\color{BKmuted}\fontsize{7.2}{9}\selectfont #4}%
+        };
+    \end{tikzpicture}%
+}
+
+% Reusable Soft Content Card (strictly bounded to \linewidth)
+\newcommand{\softcard}[3]{%
+    \noindent\begin{tikzpicture}
+        \node[
+            draw=BKborder,
+            fill=BKlight,
+            rounded corners=4pt,
+            line width=0.75pt,
+            text width=\linewidth-13pt,
+            inner sep=6pt,
+            align=left
+        ] {%
+            {\color{#1}\footnotesize\bfseries #2}\par\vspace{2pt}%
+            {\color{BKslate}\scriptsize #3}%
+        };
+    \end{tikzpicture}%
+}
+
+\begin{document}
+
+% ============================================================================
+% SLIDE 01 — TRANG BÌA CHUẨN HCMUT
+% ============================================================================
+\begin{frame}[plain]
+    \begin{tikzpicture}[remember picture,overlay]
+        \fill[BKnavy] (current page.north west) rectangle ([yshift=-0.22cm]current page.north east);
+        \fill[BKcyan] ([yshift=-0.22cm]current page.north west) rectangle ([yshift=-0.32cm]current page.north east);
+        \fill[BKnavy] (current page.south west) rectangle ([yshift=0.18cm]current page.south east);
+    \end{tikzpicture}
+    \vspace*{0.12cm}
+    \centering
+    \includegraphics[height=1.5cm]{figures/logo.png}\par\vspace{3pt}
+    {\scriptsize\color{BKmuted}\bfseries ĐẠI HỌC QUỐC GIA TP.HCM -- TRƯỜNG ĐẠI HỌC BÁCH KHOA -- KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH}\par\vspace{8pt}
+    {\color{BKnavy}\LARGE\bfseries Huấn luyện phân tán PyTorch DDP và Hệ thống\\[3pt] Phát hiện Tấn công Mạng Cloud-Native trên AWS EC2\par}\vspace{7pt}
+    {\color{BKcyan}\small\bfseries Điện toán đám mây (CO3141) \;\textbullet\; Lớp L01 -- Nhóm 15 \;\textbullet\; Tháng 12/2026}\par\vspace{5pt}
+    {\small\color{BKslate} Giảng viên hướng dẫn: \textbf{TS. Nguyễn Quang Hùng}}\par\vspace{11pt}
+    \begin{tikzpicture}
+        \node[
+            draw=BKborder,
+            fill=BKlight,
+            rounded corners=5pt,
+            inner xsep=14pt,
+            inner ysep=8pt
+        ] {%
+            \scriptsize
+            \begin{tabular}{@{}ccc@{}}
+                \textbf{Đặng Châu Anh} (2310063) & \textbf{Ngô Minh Thư} (2313384) & \textbf{Mai Thanh Hoàng} (2311048) \\[4pt]
+                \multicolumn{3}{c}{\textbf{Lê Vũ Minh Hiếu} (2310953) \qquad\qquad \textbf{Bùi Thị Ngọc Huyền} (2311271)} \\
+            \end{tabular}%
+        };
+    \end{tikzpicture}
+\end{frame}
+
+% ============================================================================
+% SLIDE 02 — BỐI CẢNH, MỤC TIÊU & TOÀN CẢNH 2 GIAI ĐOẠN (SƠ ĐỒ 1)
+% ============================================================================
+\begin{frame}{02. Bối cảnh, mục tiêu và toàn cảnh hai giai đoạn hệ thống}
+    \begin{columns}[T,onlytextwidth]
+        \column{.49\textwidth}
+        \softcard{BKnavy}{Bài toán thực tế trên Đám mây}{%
+            Hệ thống phát hiện xâm nhập mạng (IDS) đối mặt hai thách thức:
+            (1) \textbf{huấn luyện mô hình đa lớp} trên dữ liệu lớn và
+            (2) \textbf{phục vụ suy luận thời gian thực} chịu tải hàng trăm người dùng/cảm biến đồng thời.%
+        }
+        \column{.49\textwidth}
+        \softcard{BKteal}{Hai câu hỏi cốt lõi của đề tài}{%
+            \textbf{Pha 1:} Phân tán huấn luyện PyTorch DDP trên 2 EC2 CPU có tăng tốc và giữ nguyên chất lượng?\\
+            \textbf{Pha 2:} Tách trạng thái sang Redis + Nginx LB + MQTT trên cùng 2 máy đó chịu tải ra sao?%
+        }
+    \end{columns}\par\vspace{8pt}
+    \centering
+    \resizebox{.98\textwidth}{!}{%
+        \begin{tikzpicture}
+            \node[s2box=BKnavy] (data) at (0,0) {\textbf{UNSW-NB15}\\175K train / 82K test\\194 đặc trưng};
+            \node[s2box=BKnavy] (ddp) at (3.35,0) {\textbf{PyTorch DDP}\\2 EC2 CPU (Gloo)\\3 seed (1--4 vCPU)};
+            \node[s2box=BKorange,fill=BKamberbg] (ckpt) at (6.75,0) {\textbf{Checkpoint}\\ \texttt{r2\_stratified}\\ \texttt{best.pt} (1,09 MB)};
+
+            \node[s2box=BKteal] (mqtt) at (10.2,0.68) {\textbf{MQTT Stream}\\Mosquitto :1883\\+ \texttt{mqtt-bridge}};
+            \node[s2box=BKteal] (csv) at (10.2,-0.68) {\textbf{Web + Import CSV}\\Dashboard SSE\\Batch 5.000 dòng};
+            \node[s2box=BKcyan] (cluster) at (13.7,0) {\textbf{Cloud-Native Cluster}\\Nginx LB + 4 APIs\\Redis 7 Pub/Sub\\Locust 500 users};
+
+            \begin{scope}[on background layer]
+                \node[s2phase=BKnavy,fit=(data)(ddp),label={[font=\footnotesize\bfseries,text=BKnavy]above:Giai đoạn 1: Huấn luyện phân tán trên AWS EC2}] {};
+                \node[s2phase=BKteal,fit=(mqtt)(csv)(cluster),label={[font=\footnotesize\bfseries,text=BKteal]above:Giai đoạn 2: Phục vụ Cloud-Native, MQTT \& Kiểm thử tải}] {};
+            \end{scope}
+
+            \draw[s2arr] (data) -- (ddp);
+            \draw[s2arr,BKorange] (ddp) -- (ckpt);
+            \draw[s2arr,BKteal] (ckpt.east) -- (mqtt.west);
+            \draw[s2arr,BKteal] (ckpt.east) -- (csv.west);
+            \draw[s2arr,BKteal] (mqtt.east) -- (cluster.north west);
+            \draw[s2arr,BKteal] (csv.east) -- (cluster.south west);
+        \end{tikzpicture}%
+    }\par\vspace{5pt}
+    {\scriptsize\color{BKmuted} Toàn bộ quy trình khép kín chạy thật trên cặp máy ảo \texttt{m7i-flex.large} (AWS Sydney) trong giới hạn Free plan.}
+\end{frame}
+
+% ============================================================================
+% SLIDE 03 — BÀI TOÁN UNSW-NB15, MLP & TRỰC GIÁC MẤT CÂN BẰNG LỚP (0 CÔNG THỨC)
+% ============================================================================
+\begin{frame}{03. Dữ liệu UNSW-NB15, mô hình MLP và mất cân bằng lớp}
+    \centering
+    \resizebox{.94\textwidth}{!}{%
+        \begin{tikzpicture}[
+            b/.style={draw=BKnavy,fill=BKtint,rounded corners=3pt,align=center,font=\footnotesize,minimum height=0.82cm,text width=2.65cm,line width=0.8pt},
+            arr/.style={->,>=Stealth,thick,BKnavy}
+        ]
+            \node[b] (a) at (0,0) {\textbf{42 đặc trưng thô}\\39 số + 3 phân loại};
+            \node[b] (b) at (3.5,0) {\textbf{Tiền xử lý fit-only}\\194 chiều (one-hot)};
+            \node[b] (c) at (7.0,0) {\textbf{MLP 4 tầng ẩn}\\512--256--128--64};
+            \node[b,fill=BKgreenbg,draw=BKteal] (d) at (10.5,0) {\textbf{10 lớp \texttt{attack\_cat}}\\Normal + 9 tấn công};
+            \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d);
+        \end{tikzpicture}%
+    }\par\vspace{8pt}
+    \begin{columns}[T,onlytextwidth]
+        \column{.47\textwidth}
+        \softcard{BKnavy}{Tập dữ liệu \& Mô hình nhẹ cho CPU}{%
+            \citem{\textbf{Chia tập sạch:} 140.273 học / 35.068 validation / 82.332 test; loại bỏ hoàn toàn cột nhị phân \texttt{label}.}%
+            \citem{\textbf{Tiền xử lý không rò rỉ:} Chỉ fit trung vị, $\log(1+x)$, z-score và từ điển one-hot trên tập học.}%
+            \citem{\textbf{Kích thước MLP:} \textbf{272.970 tham số} ($\approx 1{,}09\text{ MB}$ FP32), vừa khít bộ nhớ CPU của từng node.}%
+            \citem{\textbf{Nhất quán:} Giữ cố định kiến trúc qua mọi cấu hình DDP và cụm suy luận Cloud-Native.}%
+        }
+        \column{.51\textwidth}
+        \softcard{BKorange}{Trực giác mất cân bằng lớp (chênh tới 430$\times$)}{%
+            \vspace{2pt}
+            \begin{tikzpicture}[scale=0.92, transform shape]
+                \node[anchor=west,font=\scriptsize\bfseries,BKslate] at (0,1.42) {Normal (44.800 mẫu)};
+                \fill[BKnavy,rounded corners=1.5pt] (0,1.06) rectangle (5.6,1.25);
+                \node[anchor=west,font=\scriptsize\bfseries,BKslate] at (0,0.74) {Analysis (1.600 mẫu -- nhóm hiếm)};
+                \fill[BKcyan,rounded corners=1.5pt] (0,0.38) rectangle (0.62,0.57);
+                \node[anchor=west,font=\scriptsize\bfseries,BKorange] at (0,0.06) {Worms (104 mẫu -- cực hiếm, nhỏ hơn 430$\times$)};
+                \fill[BKorange,rounded corners=1.5pt] (0,-0.30) rectangle (0.14,-0.11);
+            \end{tikzpicture}\par\vspace{3pt}
+            \citem{\textbf{Chiến lược:} Tăng trọng số phạt cho lỗi bỏ sót lớp hiếm kết hợp \textbf{batch phân tầng} rải đều lớp hiếm suốt epoch.}%
+            \citem{\textbf{Thước đo:} Chấm bằng \textbf{Macro-F1} và \textbf{Rare Macro-F1} (công thức chuẩn hóa xem Phụ lục B1).}%
+        }
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 04 — HẠ TẦNG AWS EC2 (EBS 30 GiB / 20 GiB), VPC & BẢO MẬT
+% ============================================================================
+\begin{frame}{04. Hạ tầng AWS EC2, mạng nội bộ VPC và bảo mật \texttt{ddp-workers}}
+    \centering
+    \resizebox{.96\textwidth}{!}{%
+        \begin{tikzpicture}[
+            box/.style={rounded corners=4pt,align=center,font=\scriptsize},
+            arr/.style={->,>=Stealth,thick}
+        ]
+            \draw[draw=BKorange,line width=1.1pt,rounded corners=5pt,fill=BKamberbg!45] (3.2,-2.45) rectangle (16.4,3.15);
+            \node[anchor=north west,font=\scriptsize\bfseries,BKorange] at (3.4,3.06) {AWS Cloud (Free plan -- Region ap-southeast-2 Sydney)};
+
+            \draw[draw=BKnavy,line width=0.9pt,rounded corners=4pt,fill=white] (3.5,-2.22) rectangle (16.1,2.62);
+            \node[anchor=north west,font=\scriptsize\bfseries,BKnavy] at (3.65,2.54) {VPC mặc định 172.31.0.0/16 \;\textbar\; Subnet công khai AZ ap-southeast-2c};
+
+            \draw[draw=BKred,dashed,line width=0.95pt,rounded corners=4pt,fill=BKtint!60] (5.35,-1.98) rectangle (15.85,1.50);
+            \node[anchor=north east,font=\scriptsize\bfseries,BKred] at (15.65,1.44) {Security Group: ddp-workers};
+
+            \node[box,draw=BKslate,fill=BKlight,text width=2.25cm,minimum height=1.12cm] (lap) at (0.8,0.12) {\textbf{Laptop / VS Code}\\Remote-SSH\\SSH Tunnel (\texttt{-L})};
+            \node[box,draw=BKred!70,fill=BKred!8,text width=1.25cm,minimum height=0.92cm] (igw) at (4.35,0.12) {\textbf{IGW}\\TCP 22\\(/32 IP)};
+
+            \node[box,draw=BKnavy,fill=white,line width=0.9pt,text width=3.45cm,minimum height=1.32cm] (n0) at (7.45,0.18) {\textbf{ddp-node-0 (Master / LB)}\\ \texttt{m7i-flex.large} (2 vCPU, 8 GiB)\\IP nội bộ: \textbf{172.31.31.153}};
+            \node[box,draw=BKteal,fill=BKgreenbg,line width=0.8pt,text width=3.3cm,minimum height=0.60cm] (ebs0) at (7.45,-1.32) {\textbf{EBS gp3 30 GiB}\\(đã mở rộng cho cụm Docker)};
+
+            \node[box,draw=BKnavy,fill=white,line width=0.9pt,text width=3.45cm,minimum height=1.32cm] (n1) at (13.75,0.18) {\textbf{ddp-node-1 (Worker / Locust)}\\ \texttt{m7i-flex.large} (2 vCPU, 8 GiB)\\IP nội bộ: \textbf{172.31.27.44}};
+            \node[box,draw=BKteal,fill=BKgreenbg,line width=0.8pt,text width=3.3cm,minimum height=0.60cm] (ebs1) at (13.75,-1.32) {\textbf{EBS gp3 20 GiB}\\Mã nguồn, \texttt{data.npz}, API};
+
+            \draw[arr,BKslate] (lap.east) -- (igw.west);
+            \draw[arr,BKslate] (igw.east) -- (n0.west);
+            \draw[arr,BKslate] (igw.north) -- (4.35,1.82) -- node[above,font=\tiny\bfseries,BKslate]{SSH riêng từng máy (TCP 22 /32)} (13.75,1.82) -- (n1.north);
+            \draw[<->,>=Stealth,very thick,BKcyan] (n0.east) -- node[above,font=\tiny\bfseries,BKnavy]{All TCP nội bộ} node[below,font=\tiny,BKslate]{Gloo / Redis / MQTT / API} (n1.west);
+            \draw[thick,BKteal] (n0.south) -- (ebs0.north);
+            \draw[thick,BKteal] (n1.south) -- (ebs1.north);
+        \end{tikzpicture}%
+    }\par\vspace{5pt}
+    \begin{columns}[T,onlytextwidth]
+        \column{.32\textwidth}\kpicard{BKnavy}{2 $\times$ 2 vCPU}{m7i-flex.large (Ubuntu 24.04)}{8 GiB RAM/máy; EBS 30 / 20 GiB}
+        \column{.32\textwidth}\kpicard{BKred}{Zero 0.0.0.0/0}{Security Group ddp-workers}{SSH chỉ mở /32 + khóa ED25519}
+        \column{.32\textwidth}\kpicard{BKteal}{0,1247 USD/h/máy}{Kiểm soát chi phí Free plan}{Gloo, Redis, MQTT chỉ đi IP nội bộ}
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 05 — CƠ CHẾ PYTORCH DDP & RING ALL-REDUCE TRỰC QUAN
+% ============================================================================
+\begin{frame}{05. Cơ chế PyTorch DDP và đồng bộ Ring All-Reduce trực quan}
+    \centering
+    \resizebox{.88\textwidth}{!}{%
+        \begin{tikzpicture}[
+            box/.style={rounded corners=4pt,align=center,font=\scriptsize,line width=0.9pt},
+            arr/.style={->,>=Stealth,thick,BKnavy}
+        ]
+            \node[box,draw=BKnavy,fill=BKtint,minimum width=11.6cm,minimum height=0.70cm] (gb) at (0,1.85) {\textbf{Global Batch = 256 mẫu} (cùng hoán vị quyết định từ \texttt{seed + epoch} trên cả hai máy)};
+
+            \node[box,draw=BKcyan,fill=white,minimum width=4.0cm,minimum height=1.22cm] (r0) at (-3.8,0.15) {\textbf{Rank 0 (\texttt{ddp-node-0})}\\128 mẫu vị trí \textbf{chẵn}\\Forward $\rightarrow$ Backward cục bộ};
+            \node[box,draw=BKcyan,fill=white,minimum width=4.0cm,minimum height=1.22cm] (r1) at (3.8,0.15) {\textbf{Rank 1 (\texttt{ddp-node-1})}\\128 mẫu vị trí \textbf{lẻ}\\Forward $\rightarrow$ Backward cục bộ};
+
+            \node[box,draw=BKteal,fill=BKgreenbg,minimum width=11.6cm,minimum height=0.70cm] (upd) at (0,-1.48) {\textbf{Cập nhật Adam đồng nhất trên cả 2 nút} $\rightarrow$ Hai bản sao trọng số luôn khớp nhau sau mỗi bước};
+
+            \draw[arr] (gb.south) -- (r0.north);
+            \draw[arr] (gb.south) -- (r1.north);
+            \draw[<->,>=Stealth,very thick,BKorange] (r0.east) -- node[above,font=\scriptsize\bfseries,BKorange]{Ring All-Reduce (Gloo)} node[below,font=\tiny,BKslate]{Trao đổi 1,09 MB gradient/bước} (r1.west);
+            \draw[arr,BKteal] (r0.south) -- (upd.north -| r0.south);
+            \draw[arr,BKteal] (r1.south) -- (upd.north -| r1.south);
+        \end{tikzpicture}%
+    }\par\vspace{6pt}
+    \begin{columns}[T,onlytextwidth]
+        \column{.32\textwidth}\softcard{BKnavy}{Khởi chạy tự động}{Cùng lệnh \texttt{torchrun} trên 2 máy; tự chọn rank theo hostname, rendezvous TCP 29500.}
+        \column{.32\textwidth}\softcard{BKorange}{Toán học nhất quán}{Gradient trung bình 2 nút tương đương huấn luyện 1 máy (công thức xem Phụ lục B1).}
+        \column{.32\textwidth}\softcard{BKteal}{Validation không padding}{Mỗi máy chấm 17.534 mẫu độc lập rồi cộng ma trận nhầm lẫn $\rightarrow$ tăng tốc 1,87$\times$.}
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 06 — THỰC NGHIỆM DDP 1-4 vCPU (CHỈ BIỂU ĐỒ + 3 THẺ KPI)
+% ============================================================================
+\begin{frame}{06. Thực nghiệm DDP 1--4 vCPU: kiểm định 3 seed (42, 43, 44)}
+    \centering
+    \includegraphics[width=.96\textwidth,height=.53\textheight,keepaspectratio]{figures/ddp_multiseed_scaling_slide.png}\par\vspace{6pt}
+    \begin{columns}[T,onlytextwidth]
+        \column{.32\textwidth}\kpicard{BKnavy}{28,36 s $\rightarrow$ 28,51 s}{Thời gian 8 epoch đi ngang}{1 $\rightarrow$ 4 vCPU không rút ngắn}
+        \column{.32\textwidth}\kpicard{BKorange}{1,00 $\pm$ 0,01$\times$}{Speedup 4 vCPU vs 1 vCPU}{Xác nhận điểm nghẽn Gloo}
+        \column{.32\textwidth}\kpicard{BKteal}{0,572 $\approx$ 0,570}{Val Macro-F1 ổn định}{Chênh 0,0018 < độ lệch chuẩn}
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 07 — GIẢI MÃ ĐIỂM NGHẼN DDP & CHIẾN LƯỢC TĂNG TỐC THỰC TẾ
+% ============================================================================
+\begin{frame}{07. Giải mã điểm nghẽn DDP và chiến lược tăng tốc thực tế}
+    \begin{columns}[T,onlytextwidth]
+        \column{.48\textwidth}
+        \softcard{BKorange}{Định luật Amdahl: vì sao speedup chỉ $\approx 1{,}00\times$?}{%
+            \vspace{2pt}
+            \begin{tikzpicture}[scale=0.92, transform shape]
+                \fill[BKnavy,rounded corners=2pt] (0,0) rectangle (4.05,0.56);
+                \fill[BKcyan!45,rounded corners=2pt] (4.10,0) rectangle (5.80,0.56);
+                \node[white,font=\scriptsize\bfseries] at (2.02,0.28) {$\approx$ 70\% Chi phí cố định};
+                \node[BKnavy,font=\scriptsize\bfseries] at (4.95,0.28) {$\approx$ 30\% Tính};
+            \end{tikzpicture}\par\vspace{4pt}
+            \citem{\textbf{Mô hình nhỏ (273K tham số):} mỗi bước tính quá ngắn so với chi phí cố định ($\approx 4\text{ ms/bước}$).}%
+            \citem{\textbf{Truyền thông dày:} 548 lần All-Reduce/epoch ($\approx 1{,}1\text{--}1{,}2\text{ ms/lần}$, tổng $\approx 4{,}8\text{ GB}$ / 8 epoch).}%
+            \citem{\textbf{Kết luận:} Thêm CPU cho mô hình nhỏ bị chi phí đồng bộ Gloo và bước cập nhật Adam triệt tiêu.}%
+        }
+        \column{.50\textwidth}
+        \softcard{BKteal}{Giải pháp 1: Tăng Batch toàn cục 256 $\rightarrow$ 512}{%
+            \citem{Giảm một nửa số lần đồng bộ (548 $\rightarrow$ 274 bước/epoch).}%
+            \citem{Thời gian giảm \textbf{33,5\%} (\textbf{24,88 s $\rightarrow$ 16,55 s}); thông lượng tăng \textbf{45,7K $\rightarrow$ 70,6K mẫu/s}.}%
+            \citem{Chất lượng giữ vững: Val Macro-F1 \textbf{0,5777} (so với 0,5746).}%
+        }\par\vspace{7pt}
+        \softcard{BKnavy}{Giải pháp 2: Local SGD (đồng bộ sau 8 bước)}{%
+            \citem{Rút ngắn thời gian thêm \textbf{26,7\%} (\textbf{17,43 s $\rightarrow$ 12,77 s}).}%
+            \citem{\textbf{Đánh đổi lớn:} SGD thiếu momentum chưa học được lớp hiếm sau 8 epoch (\textbf{Rare F1 = 0,000}) $\rightarrow$ chưa thay thế được Adam.}%
+        }
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 08 — CHẤT LƯỢNG VALIDATION VS TEST & CHỌN CHECKPOINT WEB DEMO
+% ============================================================================
+\begin{frame}{08. Chất lượng Validation vs Test (82.332 mẫu) \& Checkpoint Demo}
+    \centering
+    \resizebox{.96\textwidth}{!}{%
+        \begin{tabular}{lccccc}
+            \toprule
+            \textbf{Cấu hình (\texttt{suite01}, 8 epoch)} & \textbf{Val Acc} & \textbf{Val Macro-F1} & \textbf{Test Acc} & \textbf{Test Macro-F1} & \textbf{Test Rare F1} \\
+            \midrule
+            1 máy, Adam, $\alpha = 0{,}25$ (\texttt{r1\_a025}) & 80,40\% & 0,5815 & 71,37\% & 0,4517 & 0,1324 \\
+            2 máy, Adam, $\alpha = 0{,}25$ (\texttt{r2\_a025}) & 80,05\% & 0,5746 & 70,60\% & 0,4462 & 0,1230 \\
+            \rowcolor{BKtint}
+            \textbf{2 máy, batch phân tầng (\texttt{r2\_stratified} -- Web Demo)} & \textbf{80,10\%} & \textbf{0,5859} & \textbf{71,42\%} & \textbf{0,4576} & \textbf{0,1412} \\
+            2 máy, Adam, $\alpha = 0{,}50$ (\texttt{r2\_a050}) & 78,76\% & 0,5850 & 69,67\% & \textbf{0,4796} & \textbf{0,1806} \\
+            \bottomrule
+        \end{tabular}%
+    }\par\vspace{8pt}
+    \begin{columns}[T,onlytextwidth]
+        \column{.32\textwidth}\kpicard{BKteal}{0,42 giây}{Suy luận 82.332 mẫu Test}{Tốc độ lô $\approx$ 195.000 mẫu/s trên CPU}
+        \column{.32\textwidth}\kpicard{BKnavy}{71,42\% Acc}{Điểm mạnh \texttt{r2\_stratified}}{Generic 0,98; Recon 0,82; Shellcode R 85\%}
+        \column{.32\textwidth}\kpicard{BKorange}{Lệch phân phối}{Khoảng cách Val $\rightarrow$ Test}{Normal nhầm Fuzzers; Analysis R 0\% (B6)}
+    \end{columns}\par\vspace{7pt}
+    \begin{tikzpicture}
+        \node[draw=BKborder,fill=BKlight,rounded corners=4pt,text width=\textwidth-14pt,inner sep=6pt,align=center,font=\scriptsize] {%
+            \textbf{Lý do chọn \texttt{r2\_stratified} cho cụm suy luận:} đạt Val Macro-F1 cao nhất (\textbf{0,5859}), Test Accuracy cao nhất (\textbf{71,42\%}) và vượt cả hai mốc cùng $\alpha = 0{,}25$ trên tập test chính thức.
+        };
+    \end{tikzpicture}
+\end{frame}
+
+% ============================================================================
+% SLIDE 09 — KIẾN TRÚC CỤM CLOUD-NATIVE 8 CONTAINER TRÊN 2 EC2
+% ============================================================================
+\begin{frame}{09. Kiến trúc cụm Cloud-Native 8 container trên 2 máy ảo EC2}
+    \centering
+    \resizebox{.98\textwidth}{!}{%
+        \begin{tikzpicture}[
+            box/.style={draw=BKnavy,rounded corners=4pt,fill=BKtint,align=center,font=\scriptsize,minimum height=0.95cm,inner sep=4pt,line width=0.85pt},
+            mid/.style={draw=BKcyan,rounded corners=4pt,fill=BKcyan!12,align=center,font=\scriptsize,minimum height=0.95cm,inner sep=4pt,line width=0.85pt},
+            store/.style={draw=BKteal,rounded corners=4pt,fill=BKgreenbg,align=center,font=\scriptsize,minimum height=0.95cm,inner sep=4pt,line width=0.85pt},
+            arr/.style={->,>=Stealth,thick,BKnavy}
+        ]
+            \node[box,text width=2.3cm] (sensor) at (0,1.45) {\textbf{Cảm biến Node 1}\\\texttt{node\_monitor.py}\\\texttt{--transport mqtt}};
+            \node[mid,text width=2.45cm] (mqtt) at (3.25,1.45) {\textbf{Mosquitto :1883}\\topic \texttt{ids/flows}\\+ \texttt{ids-mqtt-bridge}};
+            \node[box,text width=2.3cm] (browser) at (0,-1.25) {\textbf{Web Dashboard}\\SSE realtime +\\Import New CSV};
+            \node[mid,text width=2.55cm] (nginx) at (7.85,0.1) {\textbf{Nginx LB (\texttt{nginx-lb})}\\\texttt{least\_conn}\\:8001 Web/SSE/Import\\:8002 Ingest API};
+            \node[box,text width=2.75cm] (n0) at (11.75,1.4) {\textbf{Node 0 (2 replicas)}\\ \texttt{ids-api-0a} (\texttt{node0-a})\\ \texttt{ids-api-0b} (\texttt{node0-b})};
+            \node[box,text width=2.75cm] (n1) at (11.75,-1.2) {\textbf{Node 1 (2 replicas)}\\ \texttt{ids-api-1a} (\texttt{node1-a})\\ \texttt{ids-api-1b} (\texttt{node1-b})};
+            \node[store,text width=3.15cm] (redis) at (15.65,0.1) {\textbf{Redis 7 (:6379)}\\ \texttt{ids:detections}, \texttt{counts}\\ \texttt{ids:sensors}, \texttt{dedup}\\ \textbf{Pub/Sub \texttt{ids:events}}};
+
+            \draw[arr] (sensor) -- (mqtt);
+            \draw[arr] (mqtt.east) -- node[above,sloped,font=\tiny\bfseries,BKnavy,yshift=3pt]{Bearer POST :8002} (nginx.north west);
+            \draw[arr] (browser.east) -- node[below,sloped,font=\tiny\bfseries,BKnavy,yshift=-2pt]{SSH tunnel :8001} (nginx.south west);
+            \draw[arr] (nginx) -- (n0.west);
+            \draw[arr] (nginx) -- (n1.west);
+            \draw[<->,>=Stealth,thick,BKteal] (n0.east) -- (redis.west);
+            \draw[<->,>=Stealth,thick,BKteal] (n1.east) -- (redis.west);
+        \end{tikzpicture}%
+    }\par\vspace{8pt}
+    \begin{columns}[T,onlytextwidth]
+        \column{.32\textwidth}\softcard{BKnavy}{Đóng gói Docker Compose}{6 container trên Node 0 + 2 container trên Node 1; ghim \texttt{OMP\_NUM\_THREADS=1} tránh tranh chấp CPU.}
+        \column{.32\textwidth}\softcard{BKteal}{Stateless 100\% nhờ Redis}{Mọi bản sao dùng chung trạng thái Redis và gắn header \texttt{X-Served-By} minh bạch nút xử lý.}
+        \column{.32\textwidth}\softcard{BKorange}{Chuyển chế độ tức thì}{\texttt{switch\_nginx.sh} đổi nóng giữa \texttt{single} (1 replica) và \texttt{cluster} (4 replicas) không cần dựng lại.}
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 10 — LUỒNG REALTIME MQTT -> SSE, IMPORT CSV & BẢO MẬT
+% ============================================================================
+\begin{frame}{10. Luồng realtime MQTT $\rightarrow$ SSE, Import CSV và bảo mật API}
+    \begin{columns}[T,onlytextwidth]
+        \column{.32\textwidth}
+        \softcard{BKcyan}{1. Luồng sự kiện MQTT $\rightarrow$ SSE}{%
+            \citem{Cảm biến đẩy JSON nhẹ lên \textbf{Mosquitto} (\texttt{ids/flows}), tách ghép khỏi tầng API.}%
+            \citem{\texttt{mqtt-bridge} tự kết nối lại khi mất mạng và chuyển tiếp qua Nginx LB.}%
+            \citem{Replica phát sự kiện vào \textbf{Redis Pub/Sub} $\rightarrow$ mọi trình duyệt SSE cập nhật tức thời, \textbf{không cần Sticky Session}.}%
+            \citem{Tắt \texttt{proxy\_buffering} ở Nginx cho tuyến \texttt{/api/stream}.}%
+        }
+        \column{.32\textwidth}
+        \softcard{BKteal}{2. Import New Dataset (.csv)}{%
+            \citem{Tuyến \texttt{POST /api/dataset/import} nhận \texttt{text/csv} hoặc \texttt{multipart}.}%
+            \citem{\textbf{Suy luận theo lô (batch):} tiền xử lý \& dự đoán ma trận 1 lượt (50 dòng mất $\approx 14{,}6\text{ ms}$).}%
+            \citem{Trả phân bố 10 lớp, số tấn công, thời gian xử lý và \texttt{served\_by}.}%
+            \citem{Giới hạn cứng \textbf{5 MB / 5.000 dòng} (\texttt{413}/\texttt{422}), lưu kiểm toán có timestamp.}%
+        }
+        \column{.32\textwidth}
+        \softcard{BKnavy}{3. Ranh giới bảo mật nhiều lớp}{%
+            \citem{\textbf{Tách 2 cổng:} \texttt{:8001} cho Dashboard/SSE, \texttt{:8002} cho Ingest API nội bộ.}%
+            \citem{\textbf{Bearer token 48 ký tự} (\texttt{chmod 600}, chặn commit Git, so sánh hằng thời gian).}%
+            \citem{\texttt{ALLOW\_WEB\_IMPORT=1} mở riêng Import trên \texttt{:8001} trong Docker $\rightarrow$ \textbf{không lộ token} trong Nginx/JS.}%
+            \citem{Chống trùng retry \texttt{(sensor\_id, flow\_id)} \& CSV injection.}%
+        }
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 11 — BẰNG CHỨNG TRIỂN KHAI THỰC TẾ (3 LIVE SCREENSHOTS)
+% ============================================================================
+\begin{frame}{11. Bằng chứng triển khai thực tế trên cụm 2 node (Live Screenshots)}
+    \begin{columns}[T,onlytextwidth]
+        \column{.48\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \node[draw=BKborder,rounded corners=3pt,inner sep=1.5pt,fill=black] {%
+                \includegraphics[width=.94\linewidth,height=.63\textheight,keepaspectratio]{figures/shot_dashboard_mqtt.png}%
+            };
+        \end{tikzpicture}\par\vspace{2pt}
+        {\fontsize{7.2}{8.8}\selectfont\color{BKnavy}\textbf{(a) Dashboard realtime:} 30 flow MQTT từ \texttt{ddp-node-1}; UI ở \texttt{node1-a}, flow ở \texttt{node0-a}.}
+
+        \column{.50\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \node[draw=BKborder,rounded corners=3pt,inner sep=1.5pt,fill=black] {%
+                \includegraphics[width=.96\linewidth,height=.24\textheight,keepaspectratio]{figures/shot_import_csv.png}%
+            };
+        \end{tikzpicture}\par\vspace{1.5pt}
+        {\fontsize{7.2}{8.8}\selectfont\color{BKteal}\textbf{(b) Import New Dataset (.csv):} 50 dòng trong \textbf{14,59 ms} trên \texttt{node0-a}.}\par\vspace{3.5pt}
+        \begin{tikzpicture}
+            \node[draw=BKborder,rounded corners=3pt,inner sep=1.5pt,fill=black] {%
+                \includegraphics[width=.96\linewidth,height=.33\textheight,keepaspectratio]{figures/shot_cluster_evidence.png}%
+            };
+        \end{tikzpicture}\par\vspace{1.5pt}
+        {\fontsize{7.2}{8.8}\selectfont\color{BKnavy}\textbf{(c) Cụm 2 node:} 8/8 container \texttt{Up} \& Nginx \texttt{X-Served-By} đủ 4/4 replica.}
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 12 — KIỂM THỬ TẢI LỚN LOCUST (CHỈ BIỂU ĐỒ + 3 CALLOUT)
+% ============================================================================
+\begin{frame}{12. Kiểm thử tải lớn Locust (100--500 users): \texttt{SINGLE} vs \texttt{CLUSTER}}
+    \centering
+    \includegraphics[width=.97\textwidth,height=.53\textheight,keepaspectratio]{figures/loadtest_single_vs_cluster_slide.png}\par\vspace{6pt}
+    \begin{columns}[T,onlytextwidth]
+        \column{.32\textwidth}\kpicard{BKteal}{+89\% $\rightarrow$ +95\%}{Thông lượng tăng gần gấp đôi}{139,4 $\rightarrow$ 271,2 RPS ở 500 users}
+        \column{.32\textwidth}\kpicard{BKorange}{-38\% $\rightarrow$ -52\%}{Giảm mạnh độ trễ p95}{860$\rightarrow$410 ms (100u) \textbullet{} 5,1$\rightarrow$3,1 s (500u)}
+        \column{.32\textwidth}\kpicard{BKnavy}{0,00\% Lỗi}{Độ tin cậy tuyệt đối}{82.772 / 82.772 req thành công}
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 13 — PHÂN TÍCH CHUYÊN SÂU LOAD TEST & PHÂN BỐ TẢI NGINX LEAST_CONN
+% ============================================================================
+\begin{frame}{13. Phân tích chuyên sâu Load Test và phân bố tải \texttt{least\_conn}}
+    \begin{columns}[T,onlytextwidth]
+        \column{.57\textwidth}
+        {\footnotesize\color{BKnavy}\bfseries Bảng tổng hợp hiệu năng (70\% predict / 20\% detections / 10\% schema)}\par\vspace{4pt}
+        \resizebox{\linewidth}{!}{%
+            \begin{tabular}{rlrrrrr}
+                \toprule
+                \textbf{Users} & \textbf{Chế độ} & \textbf{RPS} & \textbf{Speedup} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{Lỗi} \\
+                \midrule
+                100 & \texttt{SINGLE} & 146,4 & 1,00$\times$ & 770 & 860 & 0,00\% \\
+                100 & \texttt{CLUSTER} & \textbf{276,7} & \textbf{1,89$\times$} & \textbf{290} & \textbf{410} & 0,00\% \\
+                \midrule
+                300 & \texttt{SINGLE} & 141,7 & 1,00$\times$ & 2.700 & 2.900 & 0,00\% \\
+                300 & \texttt{CLUSTER} & \textbf{274,7} & \textbf{1,94$\times$} & \textbf{1.200} & \textbf{1.800} & 0,00\% \\
+                \midrule
+                500 & \texttt{SINGLE} & 139,4 & 1,00$\times$ & 4.700 & 5.100 & 0,00\% \\
+                500 & \texttt{CLUSTER} & \textbf{271,2} & \textbf{1,95$\times$} & \textbf{2.000} & \textbf{3.100} & 0,00\% \\
+                \bottomrule
+            \end{tabular}%
+        }\par\vspace{6pt}
+        \softcard{BKteal}{Chi tiết theo tuyến API ở đỉnh 500 users}{%
+            \citem{\textbf{\texttt{POST /api/predict}} (sinh \texttt{uuid4} tránh dedup): \textbf{94,5 $\rightarrow$ 185,5 RPS} (\textbf{1,96$\times$}).}%
+            \citem{\textbf{\texttt{GET /api/detections}}: p95 chỉ \textbf{62 ms} trên Cluster (Dashboard luôn mượt dưới đỉnh tải).}%
+        }
+        \column{.41\textwidth}
+        \softcard{BKnavy}{Phân bố tải thực tế của Nginx \texttt{least\_conn}}{%
+            \vspace{2pt}
+            \begin{tikzpicture}[scale=0.88, transform shape]
+                \fill[BKnavy,rounded corners=2pt] (0,0) rectangle (2.95,0.56);
+                \fill[BKcyan,rounded corners=2pt] (3.00,0) rectangle (5.40,0.56);
+                \node[white,font=\scriptsize\bfseries] at (1.48,0.28) {Node 0: $\approx$ 55\%};
+                \node[white,font=\scriptsize\bfseries] at (4.20,0.28) {Node 1: $\approx$ 45\%};
+            \end{tikzpicture}\par\vspace{4pt}
+            \citem{Locust chạy trên Node 1 chia sẻ một phần CPU nên Node 0 xử lý nhanh hơn nhẹ.}%
+            \citem{\textbf{\texttt{least\_conn}} tự điều phối $\approx 55\%$ tải sang Node 0 và $\approx 45\%$ sang Node 1, vượt trội \texttt{round-robin}.}%
+            \citem{\textbf{Hiệu suất mở rộng 97,5\%} ($1{,}95 / 2$) theo số máy vật lý; bão hòa êm, không sụp kết nối.}%
+        }
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 14 — THÔNG ĐIỆP CỐT LÕI (CROWN JEWEL): DDP 1.00x VS SERVING 1.95x
+% ============================================================================
+\begin{frame}{14. Thông điệp cốt lõi: DDP (1,00$\times$) vs Cloud-Native Serving (1,95$\times$)}
+    \centering
+    {\footnotesize\color{BKmuted}\bfseries Đo trên CÙNG cặp 2 máy EC2 \texttt{m7i-flex.large} (4 vCPU), cùng VPC, cùng mô hình MLP 273K tham số}\par\vspace{6pt}
+    \begin{columns}[T,onlytextwidth]
+        \column{.485\textwidth}
+        \noindent\begin{tikzpicture}
+            \node[draw=BKorange,fill=BKamberbg,rounded corners=5pt,line width=1.1pt,text width=\linewidth-14pt,inner sep=7pt,align=left] {%
+                \centering{\color{BKorange}\huge\bfseries 1,00$\times$}\\[1pt]
+                {\color{BKslate}\small\bfseries Huấn luyện phân tán DDP (4 vCPU)}\par\vspace{4pt}
+                \raggedright\scriptsize
+                \citem{\textbf{Bản chất:} Đồng bộ chặt (\textit{tightly coupled}).}%
+                \citem{\textbf{Điểm nghẽn:} \textbf{Communication-bound} (548 All-Reduce/epoch, $\approx 70\%$ fixed overhead).}%
+                \citem{\textbf{Thời gian:} $28{,}36\text{ s} \rightarrow 28{,}51\text{ s}$ (kiểm định 3 seed).}%
+                \citem{\textbf{Khuyến nghị:} Chỉ phân tán DDP khi mô hình/dữ liệu lớn hoặc có GPU + NCCL.}%
+            };
+        \end{tikzpicture}
+        \column{.485\textwidth}
+        \noindent\begin{tikzpicture}
+            \node[draw=BKteal,fill=BKgreenbg,rounded corners=5pt,line width=1.1pt,text width=\linewidth-14pt,inner sep=7pt,align=left] {%
+                \centering{\color{BKteal}\huge\bfseries 1,95$\times$}\\[1pt]
+                {\color{BKslate}\small\bfseries Phục vụ suy luận Cloud-Native (2 nút)}\par\vspace{4pt}
+                \raggedright\scriptsize
+                \citem{\textbf{Bản chất:} Độc lập hoàn toàn (\textit{embarrassingly parallel}).}%
+                \citem{\textbf{Chìa khóa:} \textbf{Stateless Serving} + Redis Pub/Sub + Nginx \texttt{least\_conn}.}%
+                \citem{\textbf{Hiệu quả:} 139,4 $\rightarrow$ 271,2 RPS; p95 giảm 38--52\%; 0\% lỗi.}%
+                \citem{\textbf{Khuyến nghị:} Luôn tách trạng thái để mở rộng ngang gần tuyến tính (hiệu suất 97,5\%).}%
+            };
+        \end{tikzpicture}
+    \end{columns}\par\vspace{8pt}
+    \begin{tikzpicture}
+        \node[fill=BKnavy,text=white,rounded corners=4pt,text width=\textwidth-16pt,inner sep=7pt,align=center,font=\footnotesize] {%
+            \textbf{Bài học kiến trúc Điện toán đám mây:} Không phân tán mù quáng -- phải chọn mô hình song song hóa khớp với bản chất tải theo \textbf{Định luật Amdahl}.
+        };
+    \end{tikzpicture}
+\end{frame}
+
+% ============================================================================
+% SLIDE 15 — THIẾT KẾ MỞ RỘNG 1.000-5.000 USERS TRÊN AWS PRODUCTION (SƠ ĐỒ 2)
+% ============================================================================
+\begin{frame}{15. Kiến trúc AWS Production Multi-AZ cho 1.000--5.000 người dùng}
+    \begin{columns}[T,onlytextwidth]
+        \column{.55\textwidth}
+        \centering
+        \resizebox{\linewidth}{!}{%
+            \begin{tikzpicture}[
+                usr/.style={draw=BKslate,fill=BKlight,rounded corners=3pt,align=center,font=\scriptsize,minimum height=0.88cm,text width=2.05cm},
+                edge/.style={draw=BKorange,fill=BKamberbg,rounded corners=3pt,align=center,font=\scriptsize,minimum height=0.88cm,text width=2.4cm,line width=0.85pt},
+                app/.style={draw=BKnavy,fill=BKtint,rounded corners=3pt,align=center,font=\scriptsize,minimum height=0.86cm,text width=2.75cm,line width=0.85pt},
+                data/.style={draw=BKteal,fill=BKgreenbg,rounded corners=3pt,align=center,font=\scriptsize,minimum height=0.82cm,text width=2.55cm,line width=0.85pt},
+                arr/.style={->,>=Stealth,thick,BKnavy}
+            ]
+                \node[usr] (u1) at (0,2.15) {\textbf{Web Users}\\1.000--5.000\\Dashboard SSE};
+                \node[usr] (u2) at (0,-0.45) {\textbf{IoT / Sensors}\\MQTT mTLS\\Luồng mạng};
+
+                \node[edge] (alb) at (3.2,2.15) {\textbf{Route 53 + WAF}\\ \textbf{ALB Multi-AZ}\\HTTPS / SSE};
+                \node[edge] (iot) at (3.2,-0.45) {\textbf{AWS IoT Core}\\hoặc \textbf{Amazon MSK}\\+ SQS đệm tải};
+
+                \draw[draw=BKcyan,dashed,line width=1pt,rounded corners=5pt,fill=BKcyan!5] (5.3,-1.65) rectangle (8.8,3.4);
+                \node[anchor=north,font=\scriptsize\bfseries,BKnavy] at (7.05,3.32) {ECS / EC2 Auto Scaling};
+                \node[app] (az1) at (7.05,2.10) {\textbf{AZ-a (Private)}\\Replicas ONNX/MLP\\Target CPU 65--70\%};
+                \node[app] (az2) at (7.05,0.50) {\textbf{AZ-b (Private)}\\Replicas ONNX/MLP\\Spot + On-Demand};
+                \node[app,fill=white] (cw) at (7.05,-0.98) {\textbf{CloudWatch}\\p95 / RPS Scaling};
+
+                \node[data] (red) at (11.2,2.15) {\textbf{ElastiCache Redis}\\Multi-AZ Failover\\Pub/Sub + Read Rep.};
+                \node[data] (s3) at (11.2,0.50) {\textbf{Amazon S3}\\CSV Import lưu lâu\\Model Checkpoints};
+                \node[data,fill=BKlight,draw=BKslate] (tf) at (11.2,-0.98) {\textbf{Terraform + IAM}\\IaC tự động hóa\\Không SPOF};
+
+                \draw[arr] (u1) -- (alb);
+                \draw[arr] (u2) -- (iot);
+                \draw[arr] (alb) -- (az1.west);
+                \draw[arr] (alb) -- (az2.west);
+                \draw[arr,BKorange] (iot) -- (az2.west);
+                \draw[<->,>=Stealth,thick,BKteal] (az1.east) -- (red.west);
+                \draw[<->,>=Stealth,thick,BKteal] (az2.east) -- (red.west);
+                \draw[arr,BKteal] (az2.east) -- (s3.west);
+            \end{tikzpicture}%
+        }\par\vspace{5pt}
+        {\scriptsize\color{BKmuted} Loại bỏ hoàn toàn điểm lỗi đơn (SPOF) trên Node 0 bằng dịch vụ quản lý AWS Multi-AZ.}
+
+        \column{.43\textwidth}
+        {\footnotesize\color{BKnavy}\bfseries Định cỡ từ mốc 95 RPS/nút} {\scriptsize ($135{,}6 \times 70\%$)}\par\vspace{3pt}
+        \resizebox{\linewidth}{!}{%
+            \begin{tabular}{rrrrr}
+                \toprule
+                \textbf{Hồ sơ} & \textbf{Users} & \textbf{RPS} & \textbf{\texttt{m7i-flex}} & \textbf{\texttt{c7i.2xl}} \\
+                \midrule
+                Tiêu chuẩn & 1.000 & 500 & 6--8 nút & 2 nút \\
+                (0,5 RPS/u) & 2.500 & 1.250 & 14--19 nút & 4--5 nút \\
+                & 5.000 & 2.500 & 27--38 nút & 7--10 nút \\
+                \midrule
+                Tải cao & 1.000 & 1.000 & 11--16 nút & 3--4 nút \\
+                (1,0 RPS/u) & 5.000 & 5.000 & 53--76 nút & 14--19 nút \\
+                \bottomrule
+            \end{tabular}%
+        }\par\vspace{6pt}
+        \softcard{BKteal}{Tối ưu mạnh chi phí ở quy mô lớn}{%
+            \citem{\textbf{ONNX Runtime + micro-batching:} tăng \textbf{3--5$\times$} RPS/vCPU (MLP chạy lô đạt 195K mẫu/s).}%
+            \citem{\textbf{EC2 Spot (70\%) + Auto Scaling:} giảm \textbf{60--70\%} chi phí giờ so với On-Demand.}%
+        }
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 16 — TỔNG KẾT 4 KẾT QUẢ ĐẠT ĐƯỢC & KIỂM THỬ TỰ ĐỘNG
+% ============================================================================
+\begin{frame}{16. Tổng kết bốn kết quả đạt được và kiểm thử tự động}
+    \begin{columns}[T,onlytextwidth]
+        \column{.485\textwidth}
+        \kpicard{BKnavy}{2 EC2 AWS An toàn}{Hạ tầng Cloud trong Free plan}{VPC nội bộ, SG /32, ED25519, EBS 30/20 GiB}\par\vspace{8pt}
+        \kpicard{BKteal}{1,95$\times$ RPS $\vert$ 0\% Lỗi}{Cụm Cloud-Native 8 Container}{Nginx LB + Redis SSE + MQTT + Import CSV (82.772 req)}
+        \column{.485\textwidth}
+        \kpicard{BKorange}{10 cấu hình + 3 Seed}{Thực nghiệm DDP chuẩn khoa học}{1--4 vCPU, phân tích Amdahl, test 82.332 mẫu (0,42 s)}\par\vspace{8pt}
+        \kpicard{BKcyan}{42 Passed + JS Smoke}{100\% Kiểm thử tự động PASS}{\texttt{pytest tests -v} \& \texttt{web\_dashboard\_smoke.js}}
+    \end{columns}\par\vspace{10pt}
+    \begin{tikzpicture}
+        \node[draw=BKborder,fill=BKlight,rounded corners=4pt,text width=\textwidth-16pt,inner sep=7pt,align=center,font=\footnotesize] {%
+            \textbf{Minh bạch khoa học \& AI:} Mọi số liệu, biểu đồ và ảnh chụp đều được trích xuất trực tiếp từ log, tệp CSV/JSON và cụm Docker chạy thật trên AWS EC2.
+        };
+    \end{tikzpicture}
+\end{frame}
+
+% ============================================================================
+% SLIDE 17 — HẠN CHẾ, BÀI HỌC VẬN HÀNH AWS & HƯỚNG PHÁT TRIỂN
+% ============================================================================
+\begin{frame}{17. Hạn chế, bài học vận hành AWS và hướng phát triển}
+    \begin{columns}[T,onlytextwidth]
+        \column{.32\textwidth}
+        \softcard{BKorange}{Hạn chế hiện tại}{%
+            \citem{Chưa có GPU/NCCL do giới hạn AWS Free plan.}%
+            \citem{Nginx, Redis, Mosquitto tập trung trên Node 0 (còn SPOF).}%
+            \citem{Server \texttt{http.server} suy luận từng mẫu đơn lẻ ở tuyến \texttt{/api/predict}.}%
+            \citem{Tập test UNSW-NB15 gốc có độ lệch phân phối với tập train.}%
+        }
+        \column{.32\textwidth}
+        \softcard{BKnavy}{Bài học vận hành AWS}{%
+            \citem{\textbf{Chi phí:} 0,1247 USD/h/máy ($\approx 6\text{ USD/ngày}$) $\rightarrow$ luôn \textbf{Stop} máy sau buổi làm việc.}%
+            \citem{\textbf{Hiệu năng:} Ghim \texttt{OMP\_NUM\_THREADS=1} tránh tranh chấp luồng khi chạy đa container.}%
+            \citem{\textbf{Bảo mật:} Không mở SSH \texttt{0.0.0.0/0}, tách khóa ED25519 và chặn commit token.}%
+        }
+        \column{.32\textwidth}
+        \softcard{BKteal}{Hướng phát triển}{%
+            \citem{Triển khai \textbf{AWS Managed Multi-AZ} (ALB + ECS + ElastiCache + S3) bằng Terraform.}%
+            \citem{Nâng cấp runtime sang \textbf{FastAPI + ONNX Runtime + dynamic micro-batching}.}%
+            \citem{Huấn luyện DDP trên tập raw đầy đủ 2,54 triệu dòng với GPU/NCCL.}%
+        }
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 18 — CẢM ƠN, Q&A & KỊCH BẢN LIVE DEMO 3 BƯỚC
+% ============================================================================
+\begin{frame}[plain]
+    \begin{tikzpicture}[remember picture,overlay]
+        \fill[BKnavy] (current page.north west) rectangle ([yshift=-0.20cm]current page.north east);
+        \fill[BKcyan] ([yshift=-0.20cm]current page.north west) rectangle ([yshift=-0.28cm]current page.north east);
+        \fill[BKnavy] (current page.south west) rectangle ([yshift=0.16cm]current page.south east);
+    \end{tikzpicture}
+    \vspace*{0.22cm}
+    \centering
+    \includegraphics[height=1.35cm]{figures/logo.png}\par\vspace{5pt}
+    {\color{BKnavy}\Huge\bfseries Cảm ơn Thầy và các bạn!}\par\vspace{4pt}
+    {\color{BKcyan}\large\bfseries Q\&A \;\textbullet\; Kịch bản Live Demo trực tiếp (3 phút)}\par\vspace{10pt}
+    \begin{columns}[T,onlytextwidth]
+        \column{.32\textwidth}\kpicard{BKnavy}{Bước 1}{Cân bằng tải 4 Replica}{Gọi \texttt{/api/schema} thấy \texttt{X-Served-By} xoay vòng đủ \texttt{node0-a/b}, \texttt{node1-a/b}}
+        \column{.32\textwidth}\kpicard{BKteal}{Bước 2}{Luồng MQTT Realtime}{Node 1 bắn \texttt{--transport mqtt} $\rightarrow$ cảnh báo nhảy tức thì trên Dashboard SSE}
+        \column{.32\textwidth}\kpicard{BKorange}{Bước 3}{Import New Dataset}{Upload \texttt{monitor\_demo.csv} (50 dòng) trên Dashboard $\rightarrow$ kết quả lô \& \texttt{served\_by}}
+    \end{columns}\par\vspace{11pt}
+    {\small\color{BKslate} Mã nguồn, kết quả \& tài liệu: \texttt{\color{BKnavy}https://github.com/ToomorrowJourney/ddp\_node\_0\_diggory}}
+\end{frame}
+
+% ============================================================================
+% PHẦN 5 — PHỤ LỤC KỸ THUẬT (BACKUP SLIDES B1..B6)
+% ============================================================================
+\startbackup
+
+% B1 — Công thức hàm mất mát có trọng số lớp & Chuẩn hóa gradient trong DDP
+\stepcounter{backupnum}
+\begin{frame}{B1. Công thức trọng số lớp và chuẩn hóa gradient DDP}
+    \begin{columns}[T,onlytextwidth]
+        \column{.48\textwidth}
+        \begin{block}{Trọng số lớp toàn cục ($K = 10$)}
+            \vspace{-4pt}
+            \[w_c \propto \left(\frac{N}{K n_c}\right)^\alpha, \qquad \sum_{c=1}^{K} n_c w_c = N\]
+            \scriptsize $N=140.273$; $\alpha=0{,}25$ cho $w_{\text{Normal}}=0{,}84$, $w_{\text{Analysis}}=1{,}94$, $w_{\text{Worms}}=3{,}84$.
+        \end{block}\vspace{4pt}
+        \begin{block}{Hàm mất mát có trọng số trên batch $B$}
+            \vspace{-6pt}
+            \[L = \frac{\sum_{j \in B} w_{y_j}\ell_j}{\sum_{j \in B} w_{y_j}}\]
+            \vspace{-6pt}
+        \end{block}
+        \column{.49\textwidth}
+        \begin{block}{Chuẩn hóa đúng khi chạy DDP ($P$ rank)}
+            \scriptsize Gọi $S_r = \sum_{j \in B_r} w_{y_j}\ell_j$ và $W = \sum_{j \in B} w_{y_j}$ (tổng trọng số \textbf{toàn batch}):
+            \[L_r = \frac{P S_r}{W} \implies \frac{1}{P}\sum_{r=1}^{P}\nabla L_r = \nabla\frac{\sum_{r} S_r}{W}\]
+            \scriptsize Nhờ chia theo $W$ toàn cục, gradient trung bình sau All-Reduce khớp tuyệt đối với huấn luyện 1 máy.
+        \end{block}
+    \end{columns}
+\end{frame}
+
+% B2 — Quy trình 5 bước dựng hạ tầng AWS & xử lý lỗi thực tế
+\stepcounter{backupnum}
+\begin{frame}{B2. Quy trình 5 bước dựng hạ tầng AWS và xử lý sự cố}
+    \centering
+    \begin{tikzpicture}[every node/.style={align=center,font=\small}]
+        \foreach \i/\n in {0/01,1/02,2/03,3/04,4/05}{
+            \node[fill=BKnavy,text=white,rounded corners=3pt,minimum width=2.4cm,minimum height=.60cm,font=\normalsize\bfseries] (n\i) at (2.7*\i,0) {\n};
+        }
+        \foreach \a/\b in {0/1,1/2,2/3,3/4}{\draw[->,>=Stealth,thick,BKcyan] (n\a.east)--(n\b.west);}
+    \end{tikzpicture}\par\vspace{8pt}
+    \begin{columns}[T,onlytextwidth]
+        \column{.19\textwidth}\softcard{BKnavy}{Đăng ký}{Gặp lỗi 880104 xác minh thẻ $\rightarrow$ chuyển luồng không cần thẻ (100 USD Free plan, Sydney).}
+        \column{.19\textwidth}\softcard{BKnavy}{Tạo node-0}{Ubuntu 24.04, \texttt{m7i-flex.large}, gắn SG \texttt{ddp-workers}; mở rộng EBS lên 30 GiB.}
+        \column{.19\textwidth}\softcard{BKnavy}{Kết nối}{SSH khóa riêng + VS Code Remote-SSH; sửa quyền file \texttt{.pem} trên Windows.}
+        \column{.19\textwidth}\softcard{BKnavy}{Tạo node-1}{Launch more like this cùng subnet; mở All TCP nội bộ trong cùng SG.}
+        \column{.19\textwidth}\softcard{BKnavy}{Vận hành}{Tài khoản Linux + khóa ED25519 riêng; cài Python venv không sudo; Stop máy cuối buổi.}
+    \end{columns}
+\end{frame}
+
+% B3 — Tổng quan 10 cấu hình thực nghiệm suite01
+\stepcounter{backupnum}
+\begin{frame}{B3. Tổng quan 10 cấu hình thực nghiệm DDP (\texttt{suite01})}
+    \centering
+    \includegraphics[width=.88\textwidth,height=.70\textheight,keepaspectratio]{figures/suite.png}\par\vspace{2pt}
+    {\scriptsize\color{BKslate} Dữ liệu thực đo: \texttt{comparison\_suite01.csv} (8 epoch, seed 42). Adam vượt trội SGD về lớp hiếm; batch 512 giảm 33,5\% thời gian.}
+\end{frame}
+
+% B4 — Phân tích F1 từng lớp & Ma trận nhầm lẫn trên Validation
+\stepcounter{backupnum}
+\begin{frame}{B4. Phân tích F1 từng lớp và ma trận nhầm lẫn (Validation)}
+    \begin{columns}[T,onlytextwidth]
+        \column{.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=.64\textheight,keepaspectratio]{figures/classes.png}\par\vspace{2pt}
+        {\scriptsize\color{BKnavy}\bfseries F1 từng lớp \& số mẫu hiếm bỏ sót}
+        \column{.50\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=.64\textheight,keepaspectratio]{figures/confusion.png}\par\vspace{2pt}
+        {\scriptsize\color{BKnavy}\bfseries Ma trận nhầm lẫn (3 cấu hình đối chiếu)}
+    \end{columns}\par\vspace{4pt}
+    {\scriptsize\color{BKmuted} Generic (0,99), Normal (0,90) và Reconnaissance (0,81) nhận diện tốt; Analysis và Backdoor thường nhầm sang DoS/Exploits.}
+\end{frame}
+
+% B5 — Bảng chi tiết 3-seed DDP & Cơ chế Local SGD
+\stepcounter{backupnum}
+\begin{frame}{B5. Bảng chi tiết DDP 3 seed (1--4 vCPU) và cơ chế Local SGD}
+    \centering
+    \resizebox{\textwidth}{!}{%
+        \begin{tabular}{lccccccc}
+            \toprule
+            \textbf{Cấu hình} & \textbf{vCPU} & \textbf{Thời gian (s)} & \textbf{Speedup vs \texttt{r1\_t1}} & \textbf{Speedup vs \texttt{r1\_t2}} & \textbf{Mẫu/s} & \textbf{Val Acc} & \textbf{Val Macro-F1} \\
+            \midrule
+            \texttt{r1\_t1} ($1\times 1$) & 1 & $28{,}36 \pm 0{,}26$ & $1{,}00 \pm 0{,}00\times$ & $1{,}01 \pm 0{,}03\times$ & $41.599 \pm 714$ & $80{,}65 \pm 0{,}25\%$ & $0{,}5720 \pm 0{,}0083$ \\
+            \texttt{r1\_t2} ($1\times 2$) & 2 & $28{,}73 \pm 1{,}17$ & $0{,}99 \pm 0{,}03\times$ & $1{,}00 \pm 0{,}00\times$ & $41.106 \pm 1.730$ & $80{,}65 \pm 0{,}25\%$ & $0{,}5720 \pm 0{,}0083$ \\
+            \texttt{r2\_t1} ($2\times 1$) & 2 & $28{,}61 \pm 0{,}62$ & $0{,}99 \pm 0{,}02\times$ & $1{,}00 \pm 0{,}03\times$ & $39.788 \pm 925$ & $80{,}37 \pm 0{,}71\%$ & $0{,}5702 \pm 0{,}0039$ \\
+            \texttt{r2\_t2} ($2\times 2$) & 4 & $28{,}51 \pm 0{,}56$ & $1{,}00 \pm 0{,}01\times$ & $1{,}01 \pm 0{,}03\times$ & $39.833 \pm 913$ & $80{,}37 \pm 0{,}71\%$ & $0{,}5702 \pm 0{,}0039$ \\
+            \bottomrule
+        \end{tabular}%
+    }\par\vspace{8pt}
+    \softcard{BKnavy}{Cơ chế Local SGD ($K = 4, 8$ bước -- đối chứng \texttt{update\_grad1})}{%
+        Tắt đồng bộ gradient bằng \texttt{net.no\_sync()} trong $K$ bước cập nhật cục bộ rồi trung bình tham số $\theta \leftarrow \frac{1}{P}\sum_{r=1}^{P}\theta_r$ (và đồng bộ cuối epoch). Giảm thời gian từ 17,43 s xuống 13,72 s ($K=4$) và 12,77 s ($K=8$, -26,7\%), nhưng cả 3 lượt SGD đều cho Macro-F1 $\approx 0{,}365$ và Rare F1 $= 0$.%
+    }
+\end{frame}
+
+% B6 — Bảng kết quả chi tiết 10 lớp trên tập Test của r2_stratified
+\stepcounter{backupnum}
+\begin{frame}{B6. Kết quả chi tiết 10 lớp trên Test (\texttt{r2\_stratified})}
+    \centering
+    \resizebox{.96\textwidth}{!}{%
+        \begin{tabular}{lrrrrrrrrl}
+            \toprule
+            \textbf{Lớp (\texttt{attack\_cat})} & \textbf{Train} & \textbf{Test} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{FN} & \textbf{FP} & \textbf{Nhầm nhiều nhất} \\
+            \midrule
+            Normal & 44.800 & 37.000 & 0,9895 & 0,6469 & 0,7823 & 13.066 & 255 & Fuzzers \\
+            Analysis (hiếm) & 1.600 & 677 & 0,0000 & 0,0000 & 0,0000 & 677 & 1.168 & DoS \\
+            Backdoor (hiếm) & 1.397 & 583 & 0,2105 & 0,0412 & 0,0689 & 559 & 90 & DoS \\
+            DoS & 9.811 & 4.089 & 0,3271 & 0,5808 & 0,4185 & 1.714 & 4.885 & Exploits \\
+            Exploits & 26.714 & 11.132 & 0,6455 & 0,6798 & 0,6622 & 3.564 & 4.157 & DoS \\
+            Fuzzers & 14.548 & 6.062 & 0,2480 & 0,5671 & 0,3451 & 2.624 & 10.423 & DoS \\
+            Generic & 32.000 & 18.871 & 0,9998 & 0,9627 & 0,9809 & 704 & 4 & Exploits \\
+            Reconnaissance & 8.393 & 3.496 & 0,7963 & 0,8498 & 0,8222 & 525 & 760 & DoS \\
+            Shellcode (hiếm) & 906 & 378 & 0,1525 & 0,8466 & 0,2585 & 58 & 1.778 & Fuzzers \\
+            Worms (hiếm) & 104 & 44 & 0,4667 & 0,1591 & 0,2373 & 37 & 8 & Exploits \\
+            \midrule
+            \textbf{Tổng hợp (0,42 s CPU)} & \textbf{140.273} & \textbf{82.332} & \multicolumn{3}{c}{\textbf{Acc: 71,42\% \;|\; Macro-F1: 0,4576}} & \multicolumn{3}{l}{\textbf{Rare Macro-F1: 0,1412}} \\
+            \bottomrule
+        \end{tabular}%
+    }\par\vspace{5pt}
+    {\scriptsize\color{BKmuted} Dữ liệu thực đo: \texttt{cmp\_suite01\_r2\_stratified/heldout\_test.json} (epoch 8, SHA-256 \texttt{0c09a92e3a3b31ef}). 0/677 mẫu Analysis bị bỏ lọt sang Normal.}
+\end{frame}
+
+\end{document}

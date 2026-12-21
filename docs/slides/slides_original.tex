@@ -1,0 +1,222 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{iftex}
+\ifPDFTeX
+    \usepackage[T5]{fontenc}
+    \usepackage[utf8]{inputenc}
+\else
+    \usepackage{fontspec}
+    \IfFontExistsTF{Noto Sans}{\setsansfont{Noto Sans}}{\setsansfont{Latin Modern Sans}}
+\fi
+\usepackage{booktabs,graphicx,tikz}
+\definecolor{BKblue}{HTML}{003B71}
+\definecolor{BKcyan}{HTML}{1488C8}
+\setbeamercolor{structure}{fg=BKblue}
+\setbeamercolor{frametitle}{fg=white,bg=BKblue}
+\setbeamercolor{block title}{fg=white,bg=BKblue}
+\setbeamercolor{block body}{bg=BKblue!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hbox{\begin{beamercolorbox}[wd=.83\paperwidth,ht=3ex,dp=1.4ex,leftskip=1em]{author in head/foot}\color{BKblue}\scriptsize HCMUT $\vert$ CO3141 $\vert$ Nhóm 15\end{beamercolorbox}\begin{beamercolorbox}[wd=.17\paperwidth,ht=3ex,dp=1.4ex,center]{author in head/foot}\color{BKblue}\insertframenumber/\inserttotalframenumber\end{beamercolorbox}}}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\newcommand{\source}[1]{\par\vfill{\tiny\color{gray}Nguồn: Report.pdf, #1.}}
+\newcommand{\metric}[2]{\begin{minipage}{.30\textwidth}\centering{\color{BKblue}\LARGE\bfseries #1}\par\small #2\end{minipage}}
+\newcommand{\barline}[3]{\noindent\makebox[2.6cm][l]{#1}\tikz[baseline=-.5ex]{\fill[BKcyan] (0,0) rectangle (#2,0.28);}\enspace #3\par\medskip}
+\begin{document}
+\begin{frame}[plain]
+\centering
+\includegraphics[height=1.45cm]{figures/logo.png}\par
+{\small ĐẠI HỌC QUỐC GIA TP.HCM -- TRƯỜNG ĐẠI HỌC BÁCH KHOA\par KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH}\par\medskip
+{\color{BKblue}\LARGE\bfseries KỸ THUẬT VÀ KẾT QUẢ THỰC NGHIỆM\par}\smallskip
+{\large Huấn luyện phân tán mô hình phát hiện tấn công mạng bằng PyTorch DDP trên AWS EC2}\par\medskip
+{\small Điện toán đám mây (CO3141) -- L01 -- Nhóm 15\par GVHD: TS. Nguyễn Quang Hùng\par Tháng 12/2026}
+\end{frame}
+\begin{frame}{K1. Bài toán và pipeline dữ liệu}
+\centering
+\begin{tikzpicture}[every node/.style={font=\small,align=center},b/.style={draw=BKblue,rounded corners,fill=BKblue!7,minimum height=1cm,text width=2.6cm}]
+\node[b] (a) at (0,0) {UNSW-NB15\\42 đặc trưng};
+\node[b] (b) at (3.6,0) {Tiền xử lý\\194 chiều};
+\node[b] (c) at (7.2,0) {MLP\\10 logits};
+\node[b] (d) at (10.8,0) {Phân loại\\Normal + 9 lớp};
+\draw[->,thick,BKblue] (a)--(b);\draw[->,thick,BKblue] (b)--(c);\draw[->,thick,BKblue] (c)--(d);
+\end{tikzpicture}\par\bigskip
+\begin{columns}[T]\column{.48\textwidth}\begin{block}{39 đặc trưng số}\small Trung vị (nếu thiếu), log$(1+x)$ cho đặc trưng lệch mạnh, chuẩn hóa z-score.\end{block}\column{.48\textwidth}\begin{block}{3 đặc trưng phân loại}\small One-hot proto, service, state: 155 cột. Giá trị chưa gặp được mã hóa toàn 0.\end{block}\end{columns}
+\small Chỉ fit bộ tiền xử lý trên tập học; bỏ id, label, attack\_cat khỏi đầu vào. Giữ nguyên test chính thức.
+\end{frame}
+\begin{frame}{K2. Kiến trúc mô hình MLP}
+\centering\begin{tikzpicture}[every node/.style={font=\small,align=center},b/.style={draw=BKblue,fill=BKblue!8,rounded corners,minimum width=1.6cm,minimum height=1.2cm}]
+\foreach \i/\n in {0/194,1/512,2/256,3/128,4/64,5/10}{\node[b] (n\i) at (2.1*\i,0) {\n};}
+\foreach \i/\j in {0/1,1/2,2/3,3/4,4/5}{\draw[->,thick,BKblue] (n\i)--(n\j);}
+\node at (0,-.95){Input};\node at (5.25,-.95){Linear + ReLU (4 lớp ẩn)};\node at (10.5,-.95){Logits};
+\end{tikzpicture}\par\bigskip
+\metric{272.970}{Tham số}\hfill\metric{1,09 MB}{Gradient FP32}\hfill\metric{10}{Lớp đầu ra}\par\medskip
+\begin{block}{Lý do chọn MLP}\small Dữ liệu dạng bảng, mô hình vừa bộ nhớ CPU; mỗi worker giữ đầy đủ một bản sao. Mô hình được giữ nguyên trong mọi cấu hình so sánh.\end{block}
+\end{frame}
+\begin{frame}{K3. Xử lý mất cân bằng lớp}
+\begin{columns}[T]\column{.52\textwidth}
+\[w_c\propto\left(\frac{N}{K n_c}\right)^\alpha,\qquad \sum_c n_c w_c=N\]
+\small $N$: số mẫu học; $K=10$; $n_c$: số mẫu lớp $c$. $\alpha$ điều chỉnh mức ưu tiên lớp hiếm.
+\[L=\frac{\sum_j w_{y_j}\ell_j}{\sum_j w_{y_j}}\]
+\column{.44\textwidth}\small\centering\begin{tabular}{lrrr}\toprule Lớp & Số mẫu & $\alpha=.25$ & $.50$\\\midrule Normal&44.800&0,84&0,67\\Analysis&1.600&1,94&3,57\\Worms&104&3,84&13,99\\\bottomrule\end{tabular}\par\medskip
+\raggedright Tăng trọng số giúp mô hình chú ý lớp hiếm, nhưng có thể làm giảm accuracy.
+\end{columns}\begin{block}{Đánh giá}Macro-F1 trên 10 lớp và F1 trung bình của Analysis, Backdoor, Shellcode, Worms.\end{block}
+\end{frame}
+\begin{frame}{K4. Kiến trúc hạ tầng AWS}
+\centering\includegraphics[width=.98\textwidth,height=.53\textheight,keepaspectratio]{figures/aws.png}\par\medskip
+\small Hai EC2 m7i-flex.large, cùng subnet và AZ Sydney; mỗi máy 2 vCPU, 8 GiB RAM, EBS gp3 20 GiB. Ubuntu 24.04 LTS.\par\medskip
+\alert{SSH qua IP công khai; gradient Gloo qua IP nội bộ, không đi qua Internet.}
+\end{frame}
+
+\begin{frame}{K4a. Triển khai AWS: cấu hình và bảo mật}
+\centering
+\begin{columns}[T,onlytextwidth]
+\column{.235\textwidth}\begin{block}{\centering 100 USD}\centering\footnotesize Free plan\\182 ngày\end{block}
+\column{.235\textwidth}\begin{block}{\centering 2 $\times$ EC2}\centering\footnotesize m7i-flex.large\\2 vCPU, 8 GiB/máy\end{block}
+\column{.235\textwidth}\begin{block}{\centering Sydney}\centering\footnotesize ap-southeast-2c\\Cùng subnet\end{block}
+\column{.235\textwidth}\begin{block}{\centering 0,1247 USD/h}\centering\footnotesize Mỗi máy\\EC2 + IPv4 công khai\end{block}
+\end{columns}
+\begin{block}{Security Group \texttt{ddp-workers}: giới hạn nguồn truy cập}
+\small
+\begin{itemize}
+\item SSH (TCP 22) chỉ từ IPv4 /32 của từng thành viên; không mở 0.0.0.0/0.
+\item Cho phép SSH qua EC2 Instance Connect để cứu hộ khi laptop không kết nối được.
+\item All TCP từ chính \texttt{ddp-workers}: rendezvous 29500 và kết nối Gloo giữa hai máy qua IP nội bộ.
+\item Mỗi thành viên có tài khoản Linux và khóa ED25519 riêng; chỉ chia sẻ khóa công khai.
+\end{itemize}
+\end{block}
+
+\end{frame}
+\begin{frame}{K4b. Triển khai AWS: quy trình dựng hạ tầng}
+\centering
+\begin{tikzpicture}[every node/.style={align=center,font=\small}]
+\foreach \i/\n in {0/01,1/02,2/03,3/04,4/05}{
+\node[fill=BKblue,text=white,minimum width=2.55cm,minimum height=.65cm,font=\large\bfseries] (n\i) at (2.75*\i,0) {\n};
+}
+\foreach \a/\b in {0/1,1/2,2/3,3/4}{\draw[->,thick,BKcyan] (n\a.east)--(n\b.west);}
+\end{tikzpicture}
+\begin{columns}[T,onlytextwidth]
+\column{.19\textwidth}\begin{block}{Đăng ký}\footnotesize Lỗi 880104 khi xác minh thẻ; chuyển sang luồng đăng ký mới không cần thẻ.\par\medskip Free plan: 100 USD credit, Region Sydney.\end{block}
+\column{.19\textwidth}\begin{block}{Tạo node-0}\footnotesize Ubuntu 24.04, m7i-flex.large, EBS gp3 20 GiB.\par\medskip Gắn key pair và Security Group \texttt{ddp-workers}.\end{block}
+\column{.19\textwidth}\begin{block}{Kết nối}\footnotesize SSH bằng khóa riêng.\par\medskip VS Code Remote-SSH để sửa và chạy code trực tiếp trên EC2.\end{block}
+\column{.19\textwidth}\begin{block}{Tạo node-1}\footnotesize Dùng ``Launch more like this'' từ node-0.\par\medskip Thêm luật All TCP nội bộ để hai máy kết nối qua IP riêng.\end{block}
+\column{.19\textwidth}\begin{block}{Cấp quyền}\footnotesize Mỗi người một tài khoản Linux và khóa ED25519.\par\medskip Stop máy khi không chạy để tiết kiệm chi phí.\end{block}
+\end{columns}
+\end{frame}
+\begin{frame}{K5. Khởi tạo cụm và phân phối dữ liệu}
+\begin{columns}[T]\column{.48\textwidth}\begin{block}{Chuẩn bị}\small\begin{enumerate}\item Prepare dữ liệu một lần trên rank 0.\item Rsync mã nguồn và data.npz sang rank 1.\item Kiểm tra chiều dữ liệu, số lớp và kích thước tập.\end{enumerate}\end{block}\column{.48\textwidth}\begin{block}{Khởi chạy torchrun}\small\begin{itemize}\item 2 node, 1 process/node.\item Rank xác định theo hostname.\item Rendezvous tại rank 0, TCP 29500.\item Backend Gloo, CPU; broadcast tham số ban đầu.\end{itemize}\end{block}\end{columns}
+\small Security Group: SSH giới hạn IP thành viên; TCP nội bộ chỉ từ các máy cùng Security Group.
+\end{frame}
+\begin{frame}{K6. Data parallelism: chia batch toàn cục}
+\centering\begin{tikzpicture}[every node/.style={font=\small,align=center}]
+\node[draw=BKblue,fill=BKblue!8,minimum width=10cm,minimum height=.8cm] (a) at (0,0) {Global batch = 256 mẫu (cùng hoán vị seed + epoch)};
+\node[draw=BKblue,fill=BKcyan!12,minimum width=4.5cm,minimum height=1cm] (b) at (-2.7,-1.8) {Rank 0: vị trí chẵn\\128 mẫu};
+\node[draw=BKblue,fill=BKcyan!12,minimum width=4.5cm,minimum height=1cm] (c) at (2.7,-1.8) {Rank 1: vị trí lẻ\\128 mẫu};
+\draw[->,thick] (a.south)--(b.north);\draw[->,thick] (a.south)--(c.north);
+\draw[<->,thick,BKblue] (b.south east) -- node[below]{All-Reduce} (c.south west);
+\end{tikzpicture}\par\medskip
+\small Mỗi rank xử lý dữ liệu khác nhau, nhưng giữ cùng kiến trúc và tham số sau bước cập nhật đồng bộ. Batch cuối có thể nhỏ hơn 256.
+\end{frame}
+\begin{frame}{K7. Đồng bộ gradient và Ring All-Reduce}
+\begin{columns}[T]\column{.48\textwidth}\small
+\begin{block}{Reduce-Scatter}\small Mỗi rank gửi một nửa gradient; cộng phần nhận được với phần tương ứng của mình.\end{block}
+\begin{block}{All-Gather}\small Trao đổi hai phần đã cộng để cả hai rank giữ gradient tổng đầy đủ.\end{block}
+\column{.48\textwidth}\centering
+\begin{tikzpicture}[every node/.style={font=\small,align=center}]
+\node[draw=BKblue,fill=BKblue!8] (a) at (0,0) {Rank 0: $[a_0,b_0]$};\node[draw=BKblue,fill=BKblue!8] (b) at (4,0) {Rank 1: $[a_1,b_1]$};
+\draw[->,BKblue,thick] (a) to[bend left=30] node[above]{$b_0$} (b);\draw[->,BKblue,thick] (b) to[bend left=30] node[below]{$a_1$} (a);
+\node at (0,-1.3){$a_0+a_1$};\node at (4,-1.3){$b_0+b_1$};\draw[<->,thick] (.9,-1.3)--(3.1,-1.3);
+\end{tikzpicture}\par\medskip
+\[\bar g=(g_0+g_1)/2\]
+\small Mỗi rank gửi khoảng 1,09 MB/bước theo mô hình truyền thông ring.
+\end{columns}
+\end{frame}
+\begin{frame}{K8. Weighted loss trong DDP: chuẩn hóa đúng}
+\small Gọi $S_r=\sum_{j\in B_r}w_{y_j}\ell_j$ và $W=\sum_{j\in B}w_{y_j}$.
+\begin{columns}[T]\column{.48\textwidth}\begin{block}{Loss cục bộ đưa vào backward}\[L_r=\frac{P S_r}{W}\]\small $P$: số rank. $W$ là tổng trọng số của batch toàn cục, không phải chỉ batch cục bộ.\end{block}\column{.48\textwidth}\begin{block}{Gradient sau DDP}\[\frac{1}{P}\sum_r\nabla L_r=\nabla\frac{\sum_r S_r}{W}\]\small Tương đương gradient của weighted loss trên batch toàn cục.\end{block}\end{columns}
+\alert{Nếu mỗi rank tự chia theo tổng trọng số cục bộ, gradient trung bình có thể khác gradient toàn cục.}
+\end{frame}
+\begin{frame}{K9. Local SGD: thay đổi tần suất đồng bộ}
+\begin{columns}[T]\column{.48\textwidth}\begin{block}{DDP đồng bộ}\small Forward, backward, All-Reduce gradient, optimizer step ở mỗi batch.\end{block}\column{.48\textwidth}\begin{block}{Local SGD}\small Dùng \texttt{no\_sync()} để tắt đồng bộ gradient; cập nhật cục bộ $K$ bước, sau đó lấy trung bình tham số.\end{block}\end{columns}
+\[\theta\leftarrow\frac{1}{P}\sum_{r=1}^{P}\theta_r\]
+\small Thử $K=4,8$; đồng bộ cả ở cuối epoch nếu còn bước dư. Đối chứng là SGD đồng bộ, không phải Adam.\par\medskip
+\alert{Giảm truyền thông nhưng có thể làm các bản sao lệch nhau giữa các lần đồng bộ.}
+\end{frame}
+\begin{frame}{K10. Validation phân tán và kiểm chứng hệ thống}
+\begin{columns}[T]\column{.48\textwidth}\begin{block}{Cuối mỗi epoch}\small\begin{enumerate}\item Mỗi rank đánh giá 17.534 mẫu validation.\item All-Reduce ma trận nhầm lẫn.\item Rank 0 tính macro-F1 và lưu best.pt nếu tốt hơn.\item Nạp checkpoint tốt nhất, broadcast trước khi test.\end{enumerate}\end{block}\column{.48\textwidth}\begin{block}{Bằng chứng từ log thực tế}\small World size = 2; device = cpu; backend = gloo; global batch = 256.\par\medskip Epoch 1: macro-F1 = 0,4988.\par Epoch 8: macro-F1 = 0,5734.\par Best epoch = 7; wall = 24,86 s.\end{block}\end{columns}
+\small Log của lượt DDP $\alpha=0{,}50$. Rank 0 lưu history.csv, results.json, training.log và checkpoint.
+\end{frame}
+
+\begin{frame}{01. Thiết kế thực nghiệm}
+\begin{columns}[T]\column{.49\textwidth}
+\begin{block}{Điều kiện cố định}\small
+\begin{itemize}\item UNSW-NB15: 140.273 train, 35.068 validation, 82.332 test.\item MLP: 272.970 tham số; 10 lớp.\item 8 epoch; batch toàn cục 256; Adam; $\alpha=0{,}25$.\item EC2 m7i-flex.large: 2 vCPU, 8 GiB RAM; CPU/Gloo.\end{itemize}\end{block}
+\column{.47\textwidth}
+\begin{block}{So sánh chính}\centering\small
+\begin{tabular}{lcc}\toprule & 1 máy & 2 máy\\\midrule Tiến trình & 1 & 2\\ Luồng/rank & 2 & 1\\ Batch/rank & 256 & 128\\\bottomrule\end{tabular}\end{block}
+\small 10 lượt chạy; thay đổi trọng số lớp, batch, phân tầng, seed và Local SGD.\par\medskip
+\alert{Cùng tổng 2 luồng CPU; không phải thí nghiệm tăng gấp đôi tài nguyên tính toán.}
+\end{columns}
+\end{frame}
+\begin{frame}{02. Tổng quan 10 cấu hình}
+\centering\includegraphics[width=.88\textwidth,height=.69\textheight,keepaspectratio]{figures/suite.png}\par
+\small Adam duy trì macro-F1 tốt hơn SGD trong 8 epoch; tăng batch giảm thời gian rõ rệt.
+\end{frame}
+\begin{frame}{03. Hai máy có nhanh hơn một máy?}
+\metric{5,1\%}{Giảm thời gian}\hfill\metric{1,05$\times$}{Speedup}\hfill\metric{53\%}{Hiệu suất theo số máy}\par\bigskip
+\barline{1 máy}{6.0}{26,20 s}
+\barline{2 máy}{5.70}{24,88 s}
+\centering\small\begin{tabular}{lrrr}\toprule Thành phần & 1 máy (s)&2 máy (s)&Speedup\\\midrule Huấn luyện &24,73&24,08&1,03\\ Validation&1,47&0,79&1,87\\\bottomrule\end{tabular}\par\medskip
+\raggedright\small Thông lượng: 44.703 $\rightarrow$ 45.720 mẫu/s. Validation tăng tốc mạnh hơn huấn luyện vì ít đồng bộ.
+\end{frame}
+\begin{frame}{04. Vì sao speedup thấp?}
+\begin{columns}[T]\column{.48\textwidth}
+{\large\bfseries Chi phí mỗi epoch}\par\medskip
+\begin{tikzpicture}\fill[BKblue] (0,0) rectangle (3.5,.7);\fill[BKcyan!40] (3.5,0) rectangle (5,.7);\node[white] at (1.75,.35){70\%};\node at (4.25,.35){30\%};\end{tikzpicture}\par\small 70\%: chi phí cố định mỗi bước (đồng bộ, Adam, Python/PyTorch).\par\medskip 30\%: tính toán phụ thuộc số mẫu.
+\column{.48\textwidth}
+\begin{block}{Ước tính từ thời gian chạy}\small
+\begin{itemize}\item Chi phí cố định: khoảng 4 ms/bước.\item All-Reduce: 1,1--1,2 ms/lần.\item Gradient: 1,09 MB; 548 bước/epoch.\item Khoảng 4,8 GB gửi và 4,8 GB nhận trên mỗi máy trong 8 epoch.\end{itemize}\end{block}
+\end{columns}\medskip\small\alert{Lưu lượng và chi phí đồng bộ là ước tính gián tiếp, không phải số đo profiling trực tiếp.}\source{Mục 6.3, 6.7, tr. 32, 35}
+\end{frame}
+\begin{frame}{05. Tăng batch: giảm số lần đồng bộ}
+\begin{columns}[T]\column{.50\textwidth}
+\barline{Batch 256}{2.6}{24,88 s}
+\barline{Batch 512}{1.73}{16,55 s}
+{\color{BKblue}\Huge\bfseries 33,5\%}\par Giảm thời gian so với DDP đối chứng.
+\column{.46\textwidth}
+\small\begin{tabular}{lrr}\toprule &256&512\\\midrule Bước/epoch&548&274\\ Macro-F1&0,5746&0,5777\\ Mẫu/s&45.720&70.588\\\bottomrule\end{tabular}\par\medskip
+Cùng số epoch và số mẫu nhưng số lần cập nhật giảm một nửa.\end{columns}
+\begin{block}{Nhận xét}Tăng batch là phương án tăng tốc nổi bật trong nhóm cấu hình Adam, chưa thấy giảm macro-F1 trong lượt chạy này.\end{block}
+\end{frame}
+\begin{frame}{06. Local SGD: giảm truyền thông, nhưng chất lượng thấp}
+\centering\small\begin{tabular}{lrrr}\toprule Cấu hình SGD & Thời gian (s)&Macro-F1&F1 nhóm hiếm\\\midrule Đồng bộ mỗi bước&17,43&0,3653&0\\ Local SGD ($K=4$)&13,72&0,3664&0\\ Local SGD ($K=8$)&12,77&0,3643&0\\\bottomrule\end{tabular}\par\bigskip
+\metric{26,7\%}{Giảm thời gian ($K=8$)}\hfill\metric{0}{F1 nhóm hiếm}\hfill\metric{8}{Epoch}\par\medskip
+\begin{block}{Đánh đổi}\small Local SGD giảm số lần đồng bộ và giữ chất lượng gần SGD đối chứng. Tuy nhiên cả ba cấu hình SGD chưa học được nhóm lớp hiếm; không thể kết luận Local SGD thay thế Adam ở chất lượng tương đương.\end{block}
+\end{frame}
+\begin{frame}{07. Chất lượng phân loại trên validation}
+\centering\small\begin{tabular}{lrrr}\toprule Cấu hình &Accuracy&Macro-F1&F1 nhóm hiếm\\\midrule 1 máy, $\alpha=0{,}25$&80,40\%&0,5815&0,3200\\ 2 máy, $\alpha=0{,}25$&80,05\%&0,5746&0,3053\\ 2 máy, $\alpha=0{,}50$&78,76\%&0,5850&\textbf{0,3273}\\ 2 máy, $\alpha=0{,}75$&76,19\%&0,5454&0,2656\\ Batch phân tầng&80,10\%&\textbf{0,5859}&0,3259\\ Seed 43&79,88\%&0,5674&0,2811\\\bottomrule\end{tabular}\par\medskip
+\raggedright\small Tăng trọng số lớp vừa phải cải thiện F1 nhóm hiếm nhưng giảm accuracy. Batch phân tầng đạt macro-F1 cao nhất trong suite01. Báo cáo chọn $\alpha=0{,}50$ để đánh giá test.\par\medskip
+\alert{Mỗi cấu hình chạy một lần; chênh lệch nhỏ cần kiểm chứng qua nhiều seed.}
+\end{frame}
+\begin{frame}{08. Phân tích theo từng lớp}
+\centering\includegraphics[width=.98\textwidth,height=.66\textheight,keepaspectratio]{figures/classes.png}\par
+\small Generic, Normal và Reconnaissance có F1 cao; Analysis và Backdoor vẫn khó nhận diện.
+\end{frame}
+\begin{frame}{09. Ma trận nhầm lẫn trên validation}
+\centering\includegraphics[width=.98\textwidth,height=.63\textheight,keepaspectratio]{figures/confusion.png}\par
+\small Analysis và Backdoor thường bị dự đoán thành DoS hoặc Exploits; DoS và Exploits cũng nhầm lẫn đáng kể.\source{Hình 6.5.2, tr. 34}
+\end{frame}
+\begin{frame}{10. Kết quả trên tập test chính thức}
+\centering\small\begin{tabular}{lrrr}\toprule Cấu hình &Accuracy&Macro-F1&F1 nhóm hiếm\\\midrule 1 máy, $\alpha=0{,}25$&71,37\%&0,4517&0,1324\\ 2 máy, $\alpha=0{,}25$&70,60\%&0,4462&0,1230\\ 2 máy, $\alpha=0{,}50$&69,67\%&\textbf{0,4796}&\textbf{0,1806}\\\bottomrule\end{tabular}\par\bigskip
+\begin{columns}[T]\column{.48\textwidth}\begin{block}{Cải thiện lớp hiếm}\small Cấu hình được chọn: recall Worms 59\%, Shellcode 79\%.\end{block}\column{.48\textwidth}\begin{block}{Khoảng cách validation--test}\small Macro-F1: 0,5850 $\rightarrow$ 0,4796. 12.384 mẫu Normal bị dự đoán thành Fuzzers; Analysis recall bằng 0.\end{block}\end{columns}
+\small Sự khác biệt phân bố train/test là một hạn chế của khả năng tổng quát hóa.
+\end{frame}
+\begin{frame}{11. Chi phí điện toán đám mây}
+\metric{0,00091}{USD / lượt, 1 máy}\hfill\metric{0,00172}{USD / lượt, 2 máy}\hfill\metric{1,9$\times$}{Chi phí tương đối}\par\bigskip
+\small\[C = N\times 0{,}1247\times \frac{T}{3600}\quad\text{(USD)}\]
+\begin{block}{Ý nghĩa thực tế}\small Hai máy chỉ nhanh hơn khoảng 5\% nhưng chi phí ước tính gần gấp đôi. Nếu để hai máy chạy liên tục, chi phí khoảng 6 USD/ngày. Nên Stop máy sau khi làm việc.\end{block}
+\small Giá theo báo cáo tại Sydney, gồm EC2 và IPv4; chưa tính EBS và thời gian cài đặt, dò lỗi.
+\end{frame}
+\begin{frame}{12. Kết luận và hướng phát triển}
+\begin{block}{Trả lời câu hỏi nghiên cứu}\small Với cùng tổng số luồng CPU, DDP hai máy giảm thời gian 5,1\%; macro-F1 validation chênh 0,0069; chi phí tăng khoảng 1,9 lần. Một máy là đủ cho workload hiện tại.\end{block}
+\begin{columns}[T]\column{.48\textwidth}\textbf{Hạn chế}\small\begin{itemize}\item Một lượt chạy/cấu hình.\item Chỉ 1 và 2 máy, chưa có baseline 1 luồng.\item Chưa đo trực tiếp lưu lượng mạng.\end{itemize}\column{.48\textwidth}\textbf{Hướng kiểm chứng tiếp theo}\small\begin{itemize}\item Lặp lại với nhiều seed.\item Tăng tài nguyên thực, thử mô hình và dữ liệu lớn hơn.\item Profiling chi phí tính toán và đồng bộ.\end{itemize}\end{columns}
+\end{frame}
+\begin{frame}[plain]\centering\includegraphics[height=1.7cm]{figures/logo.png}\par\bigskip{\color{BKblue}\Huge\bfseries Cảm ơn thầy và các bạn!}\par\bigskip\large Q\&A\end{frame}
+\end{document}

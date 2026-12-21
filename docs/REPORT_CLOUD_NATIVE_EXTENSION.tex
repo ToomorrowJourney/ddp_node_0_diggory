@@ -100,7 +100,7 @@
 \subsection{Thử nghiệm đa seed và mở rộng tài nguyên tính toán (3 seed 42, 43, 44; 1--4 vCPU)}
 \label{sec:ddp-multiseed}
 
-Bộ so sánh \texttt{suite01} ở các mục trước có hai giới hạn đã được nhận diện: mỗi cấu hình chỉ chạy một lần với một seed duy nhất, và chỉ đối chiếu cùng ngân sách 2 luồng CPU (\texttt{r1\_a025} 1 máy $\times$ 2 luồng với \texttt{r2\_a025} 2 máy $\times$ 1 luồng) nên chưa tách bạch được tác động khi tăng tổng số vCPU từ 1 lên 4. Để khắc phục trực tiếp hai giới hạn này, nhóm bổ sung kịch bản \texttt{archive/distributed\_training\_starter/run\_multiseed\_scaling.sh} thực hiện kiểm định thống kê trên 3 seed độc lập ($s \in \{42, 43, 44\}$) với dữ liệu tiền xử lý cố định lưu lâu dài tại \texttt{experiments/ddp\_multiseed\_s\{42,43,44\}/data.npz} (cùng thiết lập $\alpha = 0{,}25$, batch toàn cục 256, 8 epoch, optimizer Adam).
+Bộ so sánh \texttt{suite01} ở các mục trước có hai giới hạn đã được nhận diện: mỗi cấu hình chỉ chạy một lần với một seed duy nhất, và chỉ đối chiếu cùng ngân sách 2 luồng CPU (\texttt{r1\_a025} 1 máy $\times$ 2 luồng với \texttt{r2\_a025} 2 máy $\times$ 1 luồng) nên chưa tách bạch được tác động khi tăng tổng số vCPU từ 1 lên 4. Để khắc phục trực tiếp hai giới hạn này, nhóm bổ sung kịch bản \path{archive/distributed_training_starter/run_multiseed_scaling.sh} thực hiện kiểm định thống kê trên 3 seed độc lập ($s \in \{42, 43, 44\}$) với dữ liệu tiền xử lý cố định lưu lâu dài tại \path{experiments/ddp_multiseed_s{42,43,44}/data.npz} (cùng thiết lập $\alpha = 0{,}25$, batch toàn cục 256, 8 epoch, optimizer Adam).
 
 Bốn cấu hình phân bổ tài nguyên được đo trong điều kiện CPU sạch 100\% (tạm dừng toàn bộ container Docker trên cả hai máy trước khi chạy):
 \begin{itemize}
@@ -110,7 +110,7 @@ Bốn cấu hình phân bổ tài nguyên được đo trong điều kiện CPU 
     \item \texttt{r2\_t2} (2 máy $\times$ 2 luồng = 4 vCPU): DDP hai nút tận dụng toàn bộ 4 vCPU khả dụng của cả cụm EC2.
 \end{itemize}
 
-Bảng~\ref{tab:ddp-multiseed} và Hình~\ref{fig:ddp-multiseed} tổng hợp giá trị trung bình và độ lệch chuẩn ($\text{mean} \pm \text{std}$, $n = 3$) trích trực tiếp từ \texttt{archive/distributed\_training\_starter/outputs/multiseed\_scaling\_summary.csv} (chi tiết 12 lượt chạy nằm tại \texttt{multiseed\_scaling\_runs.csv}).
+Bảng~\ref{tab:ddp-multiseed} và Hình~\ref{fig:ddp-multiseed} tổng hợp giá trị trung bình và độ lệch chuẩn ($\text{mean} \pm \text{std}$, $n = 3$) trích trực tiếp từ \path{archive/distributed_training_starter/outputs/multiseed_scaling_summary.csv} (chi tiết 12 lượt chạy nằm tại \path{multiseed_scaling_runs.csv}).
 
 \begin{table}[htbp]
     \centering
@@ -159,46 +159,77 @@ Từ các kết quả của Chương~6, huấn luyện phân tán DDP cho mô h�
 
 \subsection{Tách biệt trạng thái (Stateless Serving) với Redis và Pub/Sub SSE}
 
-Ở phiên bản Web Demo ban đầu (\texttt{archive/distributed\_training\_starter/web\_demo.py}), lịch sử dự đoán (tối đa 1.000 luồng mạng), bộ đếm 10 lớp, trạng thái cảm biến và bảng chống trùng lặp retry đều nằm trong bộ nhớ RAM của một tiến trình duy nhất trên \texttt{ddp-node-0}. Thiết kế này không thể nhân bản ngang (horizontal scaling) vì mỗi bản sao (replica) sẽ giữ một trạng thái cục bộ khác nhau và trình duyệt kết nối Server-Sent Events (SSE) chỉ nhận được sự kiện từ đúng bản sao mà nó đang bám vào.
+Ở phiên bản Web Demo ban đầu (\path{archive/distributed_training_starter/web_demo.py}), lịch sử dự đoán (tối đa 1.000 luồng mạng), bộ đếm 10 lớp, trạng thái cảm biến và bảng chống trùng lặp retry đều nằm trong bộ nhớ RAM của một tiến trình duy nhất trên \texttt{ddp-node-0}. Thiết kế này không thể nhân bản ngang (horizontal scaling) vì mỗi bản sao (replica) sẽ giữ một trạng thái cục bộ khác nhau và trình duyệt kết nối Server-Sent Events (SSE) chỉ nhận được sự kiện từ đúng bản sao mà nó đang bám vào.
 
 Để chuyển sang kiến trúc Cloud-Native mà vẫn bảo toàn 100\% tính tương thích ngược cho chế độ chạy cục bộ và toàn bộ bộ kiểm thử tự động (\texttt{pytest} và smoke test giao diện), nhóm mở rộng \texttt{web\_demo.py} theo cơ chế kích hoạt động qua biến môi trường \texttt{REDIS\_URL}:
 \begin{itemize}
     \item \textbf{Chế độ mặc định (không đặt \texttt{REDIS\_URL}):} hoạt động hoàn toàn trên RAM như ban đầu; cổng Web (\texttt{:8001}) từ chối mọi yêu cầu \texttt{POST} bằng mã \texttt{405 Method Not Allowed}.
-    \item \textbf{Chế độ Stateless (có \texttt{REDIS\_URL=redis://172.31.31.153:6379/0}):} toàn bộ trạng thái chia sẻ được chuyển vào Redis 7 qua bốn cấu trúc khóa chuẩn hóa: danh sách giới hạn 1.000 luồng mới nhất (\texttt{ids:detections}), bộ đếm tổng và theo 10 lớp (\texttt{ids:counts}), trạng thái hoạt động của từng cảm biến (\texttt{ids:sensors}) và bảng băm chống trùng lặp retry theo cặp khóa \texttt{(sensor\_id, flow\_id)} (\texttt{ids:dedup}).
+    \item \textbf{Chế độ Stateless (có \path{REDIS_URL=redis://172.31.31.153:6379/0}):} toàn bộ trạng thái chia sẻ được chuyển vào Redis 7 qua bốn cấu trúc khóa chuẩn hóa: danh sách giới hạn 1.000 luồng mới nhất (\texttt{ids:detections}), bộ đếm tổng và theo 10 lớp (\texttt{ids:counts}), trạng thái hoạt động của từng cảm biến (\texttt{ids:sensors}) và bảng băm chống trùng lặp retry theo cặp khóa \texttt{(sensor\_id, flow\_id)} (\texttt{ids:dedup}).
     \item \textbf{Phát tán thời gian thực đa bản sao qua Redis Pub/Sub:} mỗi khi bất kỳ replica nào xử lý xong một luồng dự đoán mới, một mẻ Import CSV hoặc một tín hiệu heartbeat, replica đó phát thông điệp JSON lên kênh \texttt{ids:events}. Mọi replica đang giữ kết nối SSE \texttt{GET /api/stream} với trình duyệt đều lắng nghe kênh này và đẩy ngay bản tin \texttt{snapshot} mới nhất, nhờ vậy người dùng mở Dashboard tại bất kỳ replica nào vẫn thấy dữ liệu đồng bộ tức thời mà không cần cấu hình phiên dính (sticky session).
-    \item \textbf{Định danh nút phục vụ (\texttt{X-Served-By}):} mọi phản hồi HTTP API (\texttt{/api/predict}, \texttt{/api/detections}, \texttt{/api/schema}, \texttt{/api/dataset/import}, \texttt{/health}) đều gắn tiêu đề \texttt{X-Served-By: <INSTANCE\_ID>} (giá trị \texttt{node0-a}, \texttt{node0-b}, \texttt{node1-a}, \texttt{node1-b}), đồng thời hiển thị nhãn \texttt{Replica: <INSTANCE\_ID>} trực tiếp trên thanh trạng thái của \texttt{web\_dashboard.html} để kiểm chứng phân tải trực quan.
+    \item \textbf{Định danh nút phục vụ (\texttt{X-Served-By}):} mọi phản hồi HTTP API (\path{/api/predict}, \path{/api/detections}, \path{/api/schema}, \path{/api/dataset/import}, \path{/health}) đều gắn tiêu đề \texttt{X-Served-By: <INSTANCE\_ID>} (giá trị \texttt{node0-a}, \texttt{node0-b}, \texttt{node1-a}, \texttt{node1-b}), đồng thời hiển thị nhãn \texttt{Replica: <INSTANCE\_ID>} trực tiếp trên thanh trạng thái của \texttt{web\_dashboard.html} để kiểm chứng phân tải trực quan.
 \end{itemize}
 
 \subsection{Đóng gói Docker Compose và Cân bằng tải Nginx hai cổng}
 
-Toàn bộ hạ tầng triển khai được đóng gói trong thư mục \texttt{deploy/} gồm image \texttt{Dockerfile.ids} (nền \texttt{python:3.12-slim}, PyTorch bản CPU-only, \texttt{redis}, \texttt{paho-mqtt}, thiết lập cố định \texttt{OMP\_NUM\_THREADS=1}, \texttt{MKL\_NUM\_THREADS=1}, \texttt{OPENBLAS\_NUM\_THREADS=1} để tránh tranh chấp luồng khi chạy nhiều container trên cùng máy ảo) và hai tệp điều phối cho hai máy ảo trong cùng VPC \texttt{172.31.0.0/16}:
+Toàn bộ hạ tầng triển khai được đóng gói trong thư mục \texttt{deploy/} gồm image \texttt{Dockerfile.ids} (nền \texttt{python:3.12-slim}, PyTorch bản CPU-only, \texttt{redis}, \texttt{paho-mqtt}, thiết lập cố định \texttt{OMP\_NUM\_THREADS=1}, \texttt{MKL\_NUM\_THREADS=1}, \texttt{OPENBLAS\_NUM\_THREADS=1} để tránh tranh chấp luồng khi chạy nhiều container trên cùng máy ảo) và hai tệp điều phối cho hai máy ảo trong cùng VPC \texttt{172.31.0.0/16} (Hình~\ref{fig:cn-arch} và Bảng~\ref{tab:docker-topology}):
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[
+        scale=0.84, transform shape,
+        box/.style={draw=blue!65!black,rounded corners=3pt,fill=blue!6,align=center,font=\scriptsize,minimum height=0.95cm,inner sep=4pt},
+        mid/.style={draw=cyan!70!black,rounded corners=3pt,fill=cyan!10,align=center,font=\scriptsize,minimum height=0.95cm,inner sep=4pt},
+        store/.style={draw=green!55!black,rounded corners=3pt,fill=green!8,align=center,font=\scriptsize,minimum height=0.95cm,inner sep=4pt},
+        arr/.style={->,>=Stealth,thick,blue!65!black}
+    ]
+        \node[box,text width=2.2cm] (sensor) at (0,1.4) {\textbf{Cảm biến}\\node\_monitor\\(\texttt{--transport mqtt})};
+        \node[mid,text width=2.2cm] (mqtt) at (3.1,1.4) {\textbf{Mosquitto :1883}\\topic \texttt{ids/flows}\\+ \texttt{mqtt-bridge}};
+        \node[box,text width=2.2cm] (browser) at (0,-1.2) {\textbf{Web Dashboard}\\SSE live +\\Import CSV};
+        \node[mid,text width=2.3cm] (nginx) at (7.0,0.1) {\textbf{Nginx LB}\\\texttt{least\_conn}\\:8001 Web/SSE\\:8002 Ingest};
+        \node[box,text width=2.7cm] (n0) at (10.9,1.35) {\textbf{Node 0 (2 replicas)}\\node0-a (:8101/8201)\\node0-b (:8102/8202)};
+        \node[box,text width=2.7cm] (n1) at (10.9,-1.15) {\textbf{Node 1 (2 replicas)}\\node1-a (:8101/8201)\\node1-b (:8102/8202)};
+        \node[store,text width=3.1cm] (redis) at (14.8,0.1) {\textbf{Redis 7 (:6379)}\\ids:detections, counts\\ids:sensors, dedup\\\textbf{Pub/Sub \texttt{ids:events}}};
+
+        \draw[arr] (sensor) -- (mqtt);
+        \draw[arr] (mqtt.east) -- node[above,sloped,font=\tiny,yshift=2pt]{Bearer POST} (nginx.north west);
+        \draw[arr] (browser.east) -- node[below,sloped,font=\tiny,yshift=-1pt]{SSH tunnel} (nginx.south west);
+        \draw[arr] (nginx) -- (n0.west);
+        \draw[arr] (nginx) -- (n1.west);
+        \draw[<->,>=Stealth,thick,green!55!black] (n0.east) -- (redis.west);
+        \draw[<->,>=Stealth,thick,green!55!black] (n1.east) -- (redis.west);
+    \end{tikzpicture}
+    \caption{Kiến trúc triển khai Cloud-Native gồm 8 container Docker trên hai máy ảo AWS EC2 \texttt{ddp-node-0} và \texttt{ddp-node-1}.}
+    \label{fig:cn-arch}
+\end{figure}
 
 \begin{table}[htbp]
     \centering
     \caption{Phân bố 8 container Docker trên hai máy ảo EC2 \texttt{m7i-flex.large}}
     \label{tab:docker-topology}
-    \begin{tabular}{llllp{4.8cm}}
-        \toprule
-        \textbf{Máy ảo (IP nội bộ)} & \textbf{Container} & \textbf{Image} & \textbf{Cổng} & \textbf{Vai trò} \\
-        \midrule
-        \texttt{ddp-node-0} & \texttt{ids-redis} & \texttt{redis:7-alpine} & \texttt{6379} & Lưu trạng thái dùng chung và kênh Pub/Sub \texttt{ids:events} \\
-        (\texttt{172.31.31.153}) & \texttt{ids-mosquitto} & \texttt{eclipse-mosquitto:2} & \texttt{1883} & MQTT Broker nhận luồng cảm biến trên topic \texttt{ids/flows} \\
-        & \texttt{nginx-lb} & \texttt{nginx:1.27-alpine} & \texttt{8001, 8002} & Cân bằng tải \texttt{least\_conn} tách cổng Web/SSE và Ingest \\
-        & \texttt{ids-mqtt-bridge} & \texttt{unsw-ids-api} & nội bộ & Đọc MQTT \texttt{ids/flows}, chuyển tiếp POST kèm Bearer token vào \texttt{:8002} \\
-        & \texttt{ids-api-0a} & \texttt{unsw-ids-api} & \texttt{8101, 8201} & Replica suy luận \texttt{node0-a} (1 vCPU thread) \\
-        & \texttt{ids-api-0b} & \texttt{unsw-ids-api} & \texttt{8102, 8202} & Replica suy luận \texttt{node0-b} (1 vCPU thread) \\
-        \midrule
-        \texttt{ddp-node-1} & \texttt{ids-api-1a} & \texttt{unsw-ids-api} & \texttt{8101, 8201} & Replica suy luận \texttt{node1-a} (1 vCPU thread) \\
-        (\texttt{172.31.27.44}) & \texttt{ids-api-1b} & \texttt{unsw-ids-api} & \texttt{8102, 8202} & Replica suy luận \texttt{node1-b} (1 vCPU thread) \\
-        \bottomrule
-    \end{tabular}
+    \resizebox{\textwidth}{!}{%
+        \begin{tabular}{llllp{5.0cm}}
+            \toprule
+            \textbf{Máy ảo (IP nội bộ)} & \textbf{Container} & \textbf{Image} & \textbf{Cổng} & \textbf{Vai trò} \\
+            \midrule
+            \texttt{ddp-node-0} & \texttt{ids-redis} & \texttt{redis:7-alpine} & \texttt{6379} & Lưu trạng thái dùng chung và kênh Pub/Sub \texttt{ids:events} \\
+            (\texttt{172.31.31.153}) & \texttt{ids-mosquitto} & \texttt{eclipse-mosquitto:2} & \texttt{1883} & MQTT Broker nhận luồng cảm biến trên topic \texttt{ids/flows} \\
+            & \texttt{nginx-lb} & \texttt{nginx:1.27-alpine} & \texttt{8001, 8002} & Cân bằng tải \texttt{least\_conn} tách cổng Web/SSE và Ingest \\
+            & \texttt{ids-mqtt-bridge} & \texttt{unsw-ids-api} & nội bộ & Đọc MQTT \texttt{ids/flows}, chuyển tiếp POST kèm Bearer token vào \texttt{:8002} \\
+            & \texttt{ids-api-0a} & \texttt{unsw-ids-api} & \texttt{8101, 8201} & Replica suy luận \texttt{node0-a} (1 vCPU thread) \\
+            & \texttt{ids-api-0b} & \texttt{unsw-ids-api} & \texttt{8102, 8202} & Replica suy luận \texttt{node0-b} (1 vCPU thread) \\
+            \midrule
+            \texttt{ddp-node-1} & \texttt{ids-api-1a} & \texttt{unsw-ids-api} & \texttt{8101, 8201} & Replica suy luận \texttt{node1-a} (1 vCPU thread) \\
+            (\texttt{172.31.27.44}) & \texttt{ids-api-1b} & \texttt{unsw-ids-api} & \texttt{8102, 8202} & Replica suy luận \texttt{node1-b} (1 vCPU thread) \\
+            \bottomrule
+        \end{tabular}%
+    }
 \end{table}
 
 Cấu hình Nginx tách biệt ranh giới bảo mật thành hai khối \texttt{server}:
 \begin{itemize}
-    \item \textbf{Cổng \texttt{:8001} (Web / SSE / Import):} phân tải sang nhóm \texttt{upstream ids\_web} bằng thuật toán \texttt{least\_conn}. Đường dẫn \texttt{/api/stream} được cấu hình riêng \texttt{proxy\_buffering off}, \texttt{proxy\_cache off}, \texttt{proxy\_http\_version 1.1}, \texttt{proxy\_set\_header Connection ''} và \texttt{proxy\_read\_timeout 3600s} để luồng SSE không bị đệm hoặc ngắt kết nối sớm. Giới hạn thân yêu cầu \texttt{client\_max\_body\_size 10m} hỗ trợ tải lên tập CSV.
+    \item \textbf{Cổng \texttt{:8001} (Web / SSE / Import):} phân tải sang nhóm \texttt{upstream ids\_web} bằng thuật toán \texttt{least\_conn}. Đường dẫn \path{/api/stream} được cấu hình riêng \texttt{proxy\_buffering off}, \texttt{proxy\_cache off}, \texttt{proxy\_http\_version 1.1}, \texttt{proxy\_set\_header Connection ''} và \texttt{proxy\_read\_timeout 3600s} để luồng SSE không bị đệm hoặc ngắt kết nối sớm. Giới hạn thân yêu cầu \texttt{client\_max\_body\_size 10m} hỗ trợ tải lên tập CSV.
     \item \textbf{Cổng \texttt{:8002} (Ingest API):} phân tải sang nhóm \texttt{upstream ids\_ingest} bằng \texttt{least\_conn}, yêu cầu bắt buộc tiêu đề \texttt{Authorization: Bearer <token>} (tệp \texttt{ingest.token} quyền \texttt{600}, không đưa lên Git và đồng bộ riêng sang \texttt{ddp-node-1} qua \texttt{rsync}/SSH nội bộ).
-    \item \textbf{Chuyển đổi nhanh cấu hình thử nghiệm:} kịch bản \texttt{deploy/switch\_nginx.sh <single|cluster>} sao chép \texttt{nginx.single.conf} (chỉ trỏ vào 1 bản sao duy nhất \texttt{172.31.31.153:8101/8201}) hoặc \texttt{nginx.cluster.conf} (cả 4 bản sao trên 2 máy) sang \texttt{nginx.active.conf} và tải lại Nginx trực tiếp không cần dựng lại container.
+    \item \textbf{Chuyển đổi nhanh cấu hình thử nghiệm:} kịch bản \path{deploy/switch_nginx.sh} (tham số \texttt{single} hoặc \texttt{cluster}) sao chép \texttt{nginx.single.conf} (chỉ trỏ vào 1 bản sao duy nhất \path{172.31.31.153:8101/8201}) hoặc \texttt{nginx.cluster.conf} (cả 4 bản sao trên 2 máy) sang \texttt{nginx.active.conf} và tải lại Nginx trực tiếp không cần dựng lại container.
 \end{itemize}
 
 \section{Luồng dữ liệu MQTT và tính năng Import New Dataset}
@@ -206,25 +237,25 @@ Cấu hình Nginx tách biệt ranh giới bảo mật thành hai khối \texttt
 
 \subsection{Tách ghép cảm biến bằng Eclipse Mosquitto MQTT}
 
-Trong môi trường mạng doanh nghiệp hoặc IoT, việc cảm biến gọi HTTP trực tiếp sang máy chủ suy luận dễ gây nghẽn khi lưu lượng tăng đột biến. Nhóm bổ sung tùy chọn \texttt{--transport mqtt} (bên cạnh mặc định \texttt{http} giữ tương thích ngược hoàn toàn) vào \texttt{node\_monitor.py} (nạp lười thư viện \texttt{paho-mqtt}) để phát bản tin JSON \texttt{\{flow\_id, sensor\_id, source, flow\}} lên broker \texttt{ids-mosquitto} ở cổng \texttt{1883} (topic \texttt{ids/flows}, chỉ mở trong mạng nội bộ VPC nhờ Security Group \texttt{ddp-workers}).
+Trong môi trường mạng doanh nghiệp hoặc IoT, việc cảm biến gọi HTTP trực tiếp sang máy chủ suy luận dễ gây nghẽn khi lưu lượng tăng đột biến. Nhóm bổ sung tùy chọn \texttt{--transport mqtt} (bên cạnh mặc định \texttt{http} giữ tương thích ngược hoàn toàn) vào \texttt{node\_monitor.py} (nạp lười thư viện \texttt{paho-mqtt}) để phát bản tin JSON \texttt{\{flow\_id, sensor\_id, source, flow\}} lên broker \texttt{ids-mosquitto} ở cổng \texttt{1883} (topic \path{ids/flows}, chỉ mở trong mạng nội bộ VPC nhờ Security Group \texttt{ddp-workers}).
 
-Dịch vụ cầu nối \texttt{mqtt\_bridge.py} đăng ký lắng nghe topic \texttt{ids/flows} với cơ chế tự kết nối lại khi gián đoạn mạng, đọc khóa bí mật từ \texttt{INGEST\_TOKEN\_FILE} và chuyển tiếp từng bản tin bằng \texttt{POST http://172.31.31.153:8002/api/predict} qua Nginx Load Balancer để phân bổ đều tác vụ suy luận lên cả 4 replica trên 2 máy.
+Dịch vụ cầu nối \texttt{mqtt\_bridge.py} đăng ký lắng nghe topic \path{ids/flows} với cơ chế tự kết nối lại khi gián đoạn mạng, đọc khóa bí mật từ \texttt{INGEST\_TOKEN\_FILE} và chuyển tiếp từng bản tin bằng \texttt{POST} tới \path{http://172.31.31.153:8002/api/predict} qua Nginx Load Balancer để phân bổ đều tác vụ suy luận lên cả 4 replica trên 2 máy.
 
 \subsection{Nạp và phân tích lô dữ liệu CSV mới (\texttt{POST /api/dataset/import})}
 
-Để người vận hành có thể đưa các tập lưu lượng mạng thu thập mới vào kiểm tra ngay trên hệ thống, nhóm bổ sung endpoint \texttt{POST /api/dataset/import}:
+Để người vận hành có thể đưa các tập lưu lượng mạng thu thập mới vào kiểm tra ngay trên hệ thống, nhóm bổ sung endpoint \path{POST /api/dataset/import}:
 \begin{itemize}
     \item \textbf{Định dạng và ràng buộc an toàn:} hỗ trợ cả \texttt{text/csv} lẫn \texttt{multipart/form-data}; giới hạn cứng kích thước tải lên $5\text{ MB}$ và tối đa $5.000$ dòng mỗi lần (trả mã \texttt{413 Payload Too Large} nếu vượt ngưỡng và chủ động đóng kết nối để tránh lãng phí băng thông; trả mã \texttt{422 Unprocessable Entity} nếu thiếu cột đặc trưng hoặc dữ liệu số không hợp lệ/âm).
-    \item \textbf{Suy luận theo lô (batch inference):} toàn bộ tập dòng hợp lệ được tiền xử lý đồng loạt bằng \texttt{preprocess.joblib} và đưa qua mô hình PyTorch MLP trong một lượt suy luận ma trận duy nhất thay vì vòng lặp từng dòng, giúp rút ngắn thời gian xử lý hàng nghìn dòng xuống chỉ vài chục mili-giây. Kết quả tóm tắt (\texttt{rows\_processed}, \texttt{class\_counts}, \texttt{attack\_rows}, \texttt{normal\_rows}, \texttt{served\_by}, \texttt{saved\_path}, \texttt{elapsed\_ms}) được trả về dạng JSON, đồng thời cập nhật lịch sử dùng chung trong Redis (tối đa 1.000 luồng mới nhất), phát sự kiện Pub/Sub lên Dashboard và lưu bản sao tập CSV kèm dấu thời gian vào thư mục \texttt{outputs/web\_runtime/imported\_datasets/} (được \texttt{.gitignore} loại trừ khỏi Git).
-    \item \textbf{Bảo mật khi tích hợp vào giao diện Web:} trên cổng Ingest (\texttt{:8002}), endpoint luôn bắt buộc Bearer token. Trên cổng Web (\texttt{:8001}), tuyến \texttt{POST /api/dataset/import} mặc định tắt để bảo toàn ranh giới Web chỉ đọc; trong cụm Docker Compose, biến môi trường \texttt{ALLOW\_WEB\_IMPORT=1} bật riêng tuyến này để thẻ \textbf{Import New Dataset (.csv)} trên \texttt{web\_dashboard.html} gửi tệp an toàn qua Nginx mà không cần nhúng Bearer token vào cấu hình Nginx hay mã JavaScript trình duyệt.
+    \item \textbf{Suy luận theo lô (batch inference):} toàn bộ tập dòng hợp lệ được tiền xử lý đồng loạt bằng \texttt{preprocess.joblib} và đưa qua mô hình PyTorch MLP trong một lượt suy luận ma trận duy nhất thay vì vòng lặp từng dòng, giúp rút ngắn thời gian xử lý hàng nghìn dòng xuống chỉ vài chục mili-giây. Kết quả tóm tắt (\texttt{rows\_processed}, \texttt{class\_counts}, \texttt{attack\_rows}, \texttt{normal\_rows}, \texttt{served\_by}, \texttt{saved\_path}, \texttt{elapsed\_ms}) được trả về dạng JSON, đồng thời cập nhật lịch sử dùng chung trong Redis (tối đa 1.000 luồng mới nhất), phát sự kiện Pub/Sub lên Dashboard và lưu bản sao tập CSV kèm dấu thời gian vào thư mục \path{outputs/web_runtime/imported_datasets/} (được \texttt{.gitignore} loại trừ khỏi Git).
+    \item \textbf{Bảo mật khi tích hợp vào giao diện Web:} trên cổng Ingest (\texttt{:8002}), endpoint luôn bắt buộc Bearer token. Trên cổng Web (\texttt{:8001}), tuyến \path{POST /api/dataset/import} mặc định tắt để bảo toàn ranh giới Web chỉ đọc; trong cụm Docker Compose, biến môi trường \texttt{ALLOW\_WEB\_IMPORT=1} bật riêng tuyến này để thẻ \textbf{Import New Dataset (.csv)} trên \texttt{web\_dashboard.html} gửi tệp an toàn qua Nginx mà không cần nhúng Bearer token vào cấu hình Nginx hay mã JavaScript trình duyệt.
 \end{itemize}
 
 \section{Đánh giá chính thức trên tập test cho checkpoint Web Demo}
 \label{sec:web-demo-test}
 
-Hệ thống suy luận Web Demo và cụm Cloud-Native sử dụng checkpoint có \texttt{Val Macro-F1} cao nhất trong \texttt{suite01} là \texttt{cmp\_suite01\_r2\_stratified/best.pt} (DDP 2 nút, Adam, $\alpha = 0{,}25$, batch phân tầng, epoch 8). Trước Pha mở rộng, checkpoint này chưa có phép chấm chính thức trên tập test. Nhóm viết kịch bản \texttt{archive/distributed\_training\_starter/eval\_checkpoint.py} để đánh giá \textbf{đúng một lần} trên toàn bộ $82.332$ mẫu của tập test chính thức (\texttt{experiments/web\_demo\_s42/data.npz}, SHA-256 \texttt{0c09a92e3a3b31ef}, thời gian suy luận toàn tập test trên CPU chỉ $0{,}42\text{ s}$).
+Hệ thống suy luận Web Demo và cụm Cloud-Native sử dụng checkpoint có \texttt{Val Macro-F1} cao nhất trong \texttt{suite01} là \path{cmp_suite01_r2_stratified/best.pt} (DDP 2 nút, Adam, $\alpha = 0{,}25$, batch phân tầng, epoch 8). Trước Pha mở rộng, checkpoint này chưa có phép chấm chính thức trên tập test. Nhóm viết kịch bản \path{archive/distributed_training_starter/eval_checkpoint.py} để đánh giá \textbf{đúng một lần} trên toàn bộ $82.332$ mẫu của tập test chính thức (\path{experiments/web_demo_s42/data.npz}, SHA-256 \texttt{0c09a92e3a3b31ef}, thời gian suy luận toàn tập test trên CPU chỉ $0{,}42\text{ s}$).
 
-Kết quả tổng thể đạt \textbf{Accuracy 71,42\%}, \textbf{Macro-F1 0,4576} và \textbf{Rare Macro-F1 0,1412} — cao hơn cả hai mốc cùng trọng số $\alpha = 0{,}25$ trước đó ở Bảng~6.6.1 (\texttt{r1\_a025}: 71,37\% / 0,4517 / 0,1324; \texttt{r2\_a025}: 70,60\% / 0,4462 / 0,1230), cho thấy lợi ích của batch phân tầng được bảo toàn khi tổng quát hóa sang tập test. Bảng~\ref{tab:web-demo-test} trình bày chi tiết từng lớp trích từ \texttt{cmp\_suite01\_r2\_stratified/test\_per\_class.csv}.
+Kết quả tổng thể đạt \textbf{Accuracy 71,42\%}, \textbf{Macro-F1 0,4576} và \textbf{Rare Macro-F1 0,1412} — cao hơn cả hai mốc cùng trọng số $\alpha = 0{,}25$ trước đó ở Bảng~6.6.1 (\texttt{r1\_a025}: 71,37\% / 0,4517 / 0,1324; \texttt{r2\_a025}: 70,60\% / 0,4462 / 0,1230), cho thấy lợi ích của batch phân tầng được bảo toàn khi tổng quát hóa sang tập test. Bảng~\ref{tab:web-demo-test} trình bày chi tiết từng lớp trích từ \path{cmp_suite01_r2_stratified/test_per_class.csv}.
 
 \begin{table}[htbp]
     \centering
@@ -274,7 +305,7 @@ Hai chế độ được đo tuần tự qua 3 bậc tải \textbf{100, 300 và 
 
 \subsection{Kết quả so sánh thông lượng, độ trễ và độ tin cậy}
 
-Bảng~\ref{tab:loadtest} và Hình~\ref{fig:loadtest} tổng hợp kết quả đo thực tế trên tổng cộng \textbf{82.772 yêu cầu} qua 6 phiên kiểm thử (nguồn: \texttt{deploy/loadtest\_results/\{single,cluster\}\_\{100,300,500\}u/stats\_stats.csv}).
+Bảng~\ref{tab:loadtest} và Hình~\ref{fig:loadtest} tổng hợp kết quả đo thực tế trên tổng cộng \textbf{82.772 yêu cầu} qua 6 phiên kiểm thử (nguồn: \path{deploy/loadtest_results/{single,cluster}_{100,300,500}u/stats_stats.csv}).
 
 \begin{table}[htbp]
     \centering
@@ -312,7 +343,7 @@ Phân tích chi tiết theo từng loại endpoint làm rõ cơ chế cải thi�
     \item \textbf{Độ tin cậy tuyệt đối 0,00\% lỗi:} toàn bộ $82.772$ yêu cầu ở cả 6 mức thử nghiệm đều trả về \texttt{HTTP 200 OK}, không xảy ra lỗi timeout, lỗi kết nối Redis hay mất đồng bộ. Khi số người dùng tăng từ 100 lên 500, thông lượng của \texttt{CLUSTER} chỉ suy giảm rất nhẹ ($276{,}69 \to 271{,}21\text{ RPS}$, giảm dưới $2\%$), chứng tỏ cụm chịu bão hòa êm (graceful saturation) thay vì sụp đổ (thrashing).
 \end{itemize}
 
-\section{Đối chiếu bản chất: Communication-bound DDP (1,00$\times$) vs Stateless Horizontal Scaling (1,95$\times$)}
+\section{Đối chiếu bản chất: Communication-bound DDP (\texorpdfstring{1,00$\times$}{1,00x}) vs Stateless Horizontal Scaling (\texorpdfstring{1,95$\times$}{1,95x})}
 \label{sec:contrast}
 
 Một kết quả nổi bật mang ý nghĩa kiến trúc sâu sắc của đề tài là việc đo đạc trên \textbf{cùng một cụm phần cứng vật lý} (hai máy \texttt{m7i-flex.large}, tổng 4 vCPU, cùng VPC và subnet) nhưng thu được hai đặc tính mở rộng hoàn toàn trái ngược giữa pha huấn luyện và pha phục vụ suy luận (Bảng~\ref{tab:ddp-vs-serving}).
@@ -321,18 +352,18 @@ Một kết quả nổi bật mang ý nghĩa kiến trúc sâu sắc của đề
     \centering
     \caption{Đối chiếu đặc tính mở rộng giữa Huấn luyện phân tán DDP và Phục vụ suy luận Stateless trên cùng cụm 2 máy EC2}
     \label{tab:ddp-vs-serving}
-    \begin{tabular}{p{3.2cm}p{5.2cm}p{5.4cm}}
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.0cm}XX}
         \toprule
         \textbf{Tiêu chí} & \textbf{Huấn luyện DDP (Chương 6)} & \textbf{Phục vụ suy luận Stateless (Chương 7)} \\
         \midrule
         Bản chất bài toán & Đồng bộ chặt (tightly coupled): mọi nút phải trao đổi gradient sau mỗi bước & Độc lập cao (embarrassingly parallel): mỗi yêu cầu suy luận độc lập với nhau \\
         Tần suất đồng bộ mạng & 548 lần All-Reduce / epoch ($1{,}09\text{ MB}$/lần, $\approx 4{,}8\text{ GB}$ / 8 epoch) & Chỉ ghi/đọc bản ghi JSON nhỏ ($\approx 1{,}5\text{ KB}$) vào Redis và phát sự kiện Pub/Sub \\
-        Điểm nghẽn chính & Communication-bound & fixed per-step overhead ($\approx 70\%$ thời gian/epoch) & Compute-bound trên CPU cho tiền xử lý + suy luận MLP ($\approx 100\%$ chia được) \\
+        Điểm nghẽn chính & Communication-bound và fixed per-step overhead ($\approx 70\%$ thời gian/epoch) & Compute-bound trên CPU cho tiền xử lý + suy luận MLP ($\approx 100\%$ chia được) \\
         Speedup đo được (2 nút) & \textbf{1,00 $\pm$ 0,01$\times$} (3 seed, 1--4 vCPU) & \textbf{1,89$\times$ -- 1,95$\times$} (100--500 users, hiệu suất 97,5\% theo số nút) \\
         Tác động độ trễ / chất lượng & Chất lượng tương đương 1 máy (chênh F1 $0{,}0018$) & Giảm 37,9\%--52,3\% độ trễ p95; tỷ lệ lỗi 0,00\% \\
         Khuyến nghị kiến trúc & Chỉ nên dùng DDP đa nút khi mô hình lớn, batch lớn hoặc trên GPU + NCCL & Luôn tách trạng thái sang Redis/DB và mở rộng ngang qua Load Balancer \\
         \bottomrule
-    \end{tabular}
+    \end{tabularx}
 \end{table}
 
 Theo Định luật Amdahl $S(N) = \frac{1}{(1 - p) + p/N}$, trong pha huấn luyện DDP mô hình MLP nhỏ trên CPU, tỷ lệ song song hóa hữu ích chỉ đạt $p \approx 0{,}30$ nên thêm nút không đem lại lợi ích tốc độ; ngược lại, ở pha phục vụ suy luận sau khi tách trạng thái sang Redis, tỷ lệ song song hóa tiến gần $p \approx 0{,}97$, cho phép nhân bản ngang gần tuyến tính khi bổ sung nút EC2.
@@ -348,18 +379,18 @@ Theo Định luật Amdahl $S(N) = \frac{1}{(1 - p) + p/N}$, trong pha huấn lu
     \centering
     \caption{Ánh xạ kiến trúc cụm Docker hiện tại sang kiến trúc sản phẩm AWS Managed Services}
     \label{tab:aws-mapping}
-    \begin{tabular}{p{3.5cm}p{4.3cm}p{6.0cm}}
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{4.1cm}X}
         \toprule
         \textbf{Thành phần hiện tại} & \textbf{Dịch vụ AWS mục tiêu} & \textbf{Lợi ích khi mở rộng 1.000--5.000 users} \\
         \midrule
         \texttt{nginx-lb} đơn nút (SPOF) & Application Load Balancer (ALB) + AWS WAF & Cân bằng tải Multi-AZ tự co giãn, hỗ trợ native HTTPS/TLS và luồng SSE thời gian dài, loại bỏ điểm lỗi đơn. \\
         Docker Compose tĩnh trên 2 EC2 & Amazon ECS (EC2/Fargate) + Auto Scaling Group & Tự động thêm/bớt replica theo chỉ số CPU (Target Tracking 65--70\%) hoặc số yêu cầu trên mỗi target; đặt trong Private Subnet đa AZ. \\
         \texttt{ids-mosquitto} + \texttt{mqtt-bridge} & AWS IoT Core (MQTT) hoặc Amazon MSK + SQS & Chịu tải hàng trăm nghìn kết nối cảm biến đồng thời với xác thực chứng chỉ mTLS; đệm tải khi tấn công DDoS bùng phát. \\
-        \texttt{ids-redis} đơn nút & Amazon ElastiCache for Redis (Multi-AZ, Replication Group) & Chuyển đổi dự phòng tự động (Automatic Failover), tách Read Replica cho tuyến đọc \texttt{/api/detections} và Pub/Sub độ trễ thấp. \\
-        Thư mục cục bộ \texttt{imported\_datasets/} & Amazon S3 + Lifecycle Policy & Lưu bền vững tệp CSV tải lên và checkpoint mô hình phiên bản hóa thay cho ổ đĩa EBS cục bộ. \\
+        \texttt{ids-redis} đơn nút & Amazon ElastiCache for Redis (Multi-AZ, Replication Group) & Chuyển đổi dự phòng tự động (Automatic Failover), tách Read Replica cho tuyến đọc \path{/api/detections} và Pub/Sub độ trễ thấp. \\
+        Thư mục cục bộ \path{imported_datasets/} & Amazon S3 + Lifecycle Policy & Lưu bền vững tệp CSV tải lên và checkpoint mô hình phiên bản hóa thay cho ổ đĩa EBS cục bộ. \\
         \texttt{docker stats} thủ công & Amazon CloudWatch + Container Insights & Cảnh báo tự động theo p95 latency, tỷ lệ lỗi 5xx, chiều dài hàng đợi và kích hoạt Auto Scaling. \\
         \bottomrule
-    \end{tabular}
+    \end{tabularx}
 \end{table}
 
 \subsection{Mô hình định cỡ số nút (Node Sizing) từ mốc 95 RPS/node với biên an toàn 70\%}

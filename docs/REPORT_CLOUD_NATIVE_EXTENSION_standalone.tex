@@ -1,0 +1,61 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage{iftex}
+\ifPDFTeX
+    \usepackage[T5]{fontenc}
+    \usepackage[utf8]{inputenc}
+\else
+    \usepackage{fontspec}
+    \IfFontExistsTF{Noto Serif}{\setmainfont{Noto Serif}}{\setmainfont{Latin Modern Roman}}
+    \IfFontExistsTF{Noto Sans}{\setsansfont{Noto Sans}}{\setsansfont{Latin Modern Sans}}
+\fi
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{url}
+\usepackage{hyperref}
+
+\graphicspath{{../}}
+\emergencystretch=1.5em
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!70!black
+}
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \includegraphics[height=2.2cm]{docs/slides/figures/logo.png}\par\medskip
+    {\large ĐẠI HỌC QUỐC GIA TP.HCM -- TRƯỜNG ĐẠI HỌC BÁCH KHOA\par}
+    {\large KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH\par}
+    \vspace{1.5cm}
+    {\Large\bfseries PHẦN MỞ RỘNG BÁO CÁO ĐỒ ÁN ĐIỆN TOÁN ĐÁM MÂY (CO3141)\par}
+    \vspace{0.8cm}
+    {\LARGE\bfseries\color{blue!55!black} Thử nghiệm DDP Đa Seed (1--4 vCPU), Kiến trúc Cloud-Native, Luồng dữ liệu MQTT và Kiểm thử tải lớn\par}
+    \vspace{1.2cm}
+    {\large Lớp L01 -- Nhóm 15\par}
+    {\large GVHD: TS. Nguyễn Quang Hùng\par}
+    \vfill
+    {\small Mã nguồn: \url{https://github.com/ToomorrowJourney/ddp_node_0_diggory}\par}
+    {\small TP.HCM, Tháng 12/2026\par}
+\end{titlepage}
+
+\setcounter{chapter}{5}
+\chapter{Thực nghiệm và đánh giá (Bổ sung)}
+\setcounter{section}{8}
+\section{Kết quả bổ sung cho Chương 6}
+
+\input{REPORT_CLOUD_NATIVE_EXTENSION.tex}
+
+\end{document}
