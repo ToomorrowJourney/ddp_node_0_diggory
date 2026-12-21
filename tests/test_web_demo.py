@@ -19,7 +19,14 @@ import numpy as np
 import pandas as pd
 import torch
 
-from archive.distributed_training_starter.web_demo import Application, create_server, MAX_BODY
+from archive.distributed_training_starter.web_demo import (
+    Application,
+    create_server,
+    MAX_BODY,
+    MAX_IMPORT_BODY,
+    MAX_IMPORT_ROWS,
+)
+from archive.distributed_training_starter.mqtt_bridge import resolve_predict_url
 from unsw.data import LABELS, Preprocessor
 from unsw.model import model
 
@@ -52,7 +59,14 @@ class WebTests(unittest.TestCase):
             net[8].weight[LABELS['DoS'], 0] = 4
         torch.save({'input_dim': encoded.shape[1], 'labels': LABELS, 'epoch': 1,
                     'model_state_dict': net.state_dict()}, cls.root / 'best.pt')
-        cls.app = Application(cls.root / 'data.npz', cls.root / 'best.pt', sample_csv=cls.root / 'samples.csv')
+        cls.app = Application(
+            cls.root / 'data.npz',
+            cls.root / 'best.pt',
+            sample_csv=cls.root / 'samples.csv',
+            redis_url='',
+            instance_id='test-node-0a',
+            import_dir=cls.root / 'imported_datasets',
+        )
         cls.server = create_server(cls.app, 0)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -348,6 +362,137 @@ class WebTests(unittest.TestCase):
         result = subprocess.run([sys.executable, '-c', 'import archive.distributed_training_starter.web_demo'],
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_x_served_by_header_across_endpoints(self):
+        for path in ('/api/schema', '/api/detections', '/health'):
+            status, body, headers = self.request(path)
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get('X-Served-By'), 'test-node-0a')
+            self.assertEqual(json.loads(body).get('served_by'), 'test-node-0a')
+        status, body, headers = self.request('/api/predict', {'flow': self.flow(10), 'flow_id': 'served-1'})
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get('X-Served-By'), 'test-node-0a')
+        self.assertEqual(json.loads(body).get('served_by'), 'test-node-0a')
+
+    def _sample_csv_bytes(self, count=4):
+        stream = io.StringIO(newline='')
+        writer = csv.DictWriter(stream, fieldnames=['dur', 'spkts', 'ackdata', 'proto', 'service', 'state'])
+        writer.writeheader()
+        for idx in range(count):
+            writer.writerow(self.flow(10 if idx % 2 else 0))
+        return stream.getvalue().encode('utf-8')
+
+    def test_dataset_import_text_csv_and_multipart_on_ingest(self):
+        csv_bytes = self._sample_csv_bytes(4)
+        status, body, headers = self.request('/api/dataset/import', raw=csv_bytes, content_type='text/csv')
+        self.assertEqual(status, 200, body.decode('utf-8', errors='replace'))
+        self.assertEqual(headers.get('X-Served-By'), 'test-node-0a')
+        payload = json.loads(body)
+        self.assertEqual(payload['rows_processed'], 4)
+        self.assertEqual(payload['normal_rows'], 2)
+        self.assertEqual(payload['attack_rows'], 2)
+        self.assertEqual(payload['class_counts']['Normal'], 2)
+        self.assertEqual(payload['class_counts']['DoS'], 2)
+        self.assertEqual(payload['served_by'], 'test-node-0a')
+        self.assertTrue(Path(payload['saved_path']).is_file())
+        self.assertGreaterEqual(payload['elapsed_ms'], 0)
+        history = json.loads(self.request('/api/detections')[1])
+        self.assertEqual((history['total'], history['normal'], history['attacks']), (4, 2, 2))
+
+        boundary = '----TestBoundary12345'
+        multipart_body = (
+            f'--{boundary}\r\n'
+            'Content-Disposition: form-data; name="file"; filename="batch_sample.csv"\r\n'
+            'Content-Type: text/csv\r\n\r\n'
+        ).encode('utf-8') + self._sample_csv_bytes(2) + f'\r\n--{boundary}--\r\n'.encode('utf-8')
+        status, body, headers = self.request(
+            '/api/dataset/import',
+            raw=multipart_body,
+            content_type=f'multipart/form-data; boundary={boundary}',
+        )
+        self.assertEqual(status, 200, body.decode('utf-8', errors='replace'))
+        self.assertEqual(headers.get('X-Served-By'), 'test-node-0a')
+        second = json.loads(body)
+        self.assertEqual(second['rows_processed'], 2)
+        self.assertTrue(Path(second['saved_path']).name.endswith('batch_sample.csv'))
+        history = json.loads(self.request('/api/detections')[1])
+        self.assertEqual((history['total'], history['normal'], history['attacks']), (6, 3, 3))
+
+    def test_dataset_import_validation_limits_and_web_opt_in(self):
+        # Default web port blocks POST /api/dataset/import with 405
+        req = Request(self.base + '/api/dataset/import', data=self._sample_csv_bytes(1),
+                      headers={'Content-Type': 'text/csv'})
+        with self.assertRaises(HTTPError) as ctx:
+            self.opener.open(req, timeout=3)
+        self.assertEqual(ctx.exception.code, 405)
+        ctx.exception.close()
+
+        # Ingest requires Bearer token
+        req = Request(self.ingest_base + '/api/dataset/import', data=self._sample_csv_bytes(1),
+                      headers={'Content-Type': 'text/csv'})
+        with self.assertRaises(HTTPError) as ctx:
+            self.opener.open(req, timeout=3)
+        self.assertEqual(ctx.exception.code, 401)
+        ctx.exception.close()
+
+        # Missing required columns -> 422
+        self.assertEqual(self.request('/api/dataset/import', raw=b'dur,spkts\n0,1\n', content_type='text/csv')[0], 422)
+        # Negative numeric value -> 422
+        bad_row = b'dur,spkts,ackdata,proto,service,state\n-1,1,0,tcp,http,FIN\n'
+        self.assertEqual(self.request('/api/dataset/import', raw=bad_row, content_type='text/csv')[0], 422)
+        # Unsupported Content-Type -> 415
+        self.assertEqual(self.request('/api/dataset/import', raw=b'x', content_type='application/octet-stream')[0], 415)
+        # Over MAX_IMPORT_ROWS -> 413
+        too_many = self._sample_csv_bytes(MAX_IMPORT_ROWS + 1)
+        self.assertEqual(self.request('/api/dataset/import', raw=too_many, content_type='text/csv')[0], 413)
+        # Over MAX_IMPORT_BODY -> 413 (use HTTPConnection to avoid loopback EPIPE on 5MB write)
+        import http.client
+        conn = http.client.HTTPConnection('127.0.0.1', self.ingest.server_port, timeout=3)
+        try:
+            conn.putrequest('POST', '/api/dataset/import')
+            conn.putheader('Authorization', 'Bearer ' + self.token)
+            conn.putheader('Content-Type', 'text/csv')
+            conn.putheader('Content-Length', str(MAX_IMPORT_BODY + 1))
+            conn.endheaders()
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 413)
+            self.assertEqual(resp.getheader('X-Served-By'), 'test-node-0a')
+            resp.read()
+        finally:
+            conn.close()
+
+        # Opt-in web server (ALLOW_WEB_IMPORT=1) allows /api/dataset/import but still blocks /api/predict
+        web_import_server = create_server(self.app, 0, allow_web_import=True)
+        thread = threading.Thread(target=web_import_server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url_base = f'http://127.0.0.1:{web_import_server.server_port}'
+            import_req = Request(
+                url_base + '/api/dataset/import',
+                data=self._sample_csv_bytes(2),
+                headers={'Content-Type': 'text/csv'},
+            )
+            with self.opener.open(import_req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(resp.headers.get('X-Served-By'), 'test-node-0a')
+                self.assertEqual(json.loads(resp.read())['rows_processed'], 2)
+            predict_req = Request(
+                url_base + '/api/predict',
+                data=json.dumps({'flow': self.flow()}).encode('utf-8'),
+                headers={'Content-Type': 'application/json'},
+            )
+            with self.assertRaises(HTTPError) as ctx:
+                self.opener.open(predict_req, timeout=3)
+            self.assertEqual(ctx.exception.code, 405)
+            ctx.exception.close()
+        finally:
+            web_import_server.shutdown()
+            web_import_server.server_close()
+            thread.join(timeout=5)
+
+    def test_mqtt_bridge_url_resolution(self):
+        self.assertEqual(resolve_predict_url('http://nginx-lb:8002'), 'http://nginx-lb:8002/api/predict')
+        self.assertEqual(resolve_predict_url('http://172.31.31.153:8002/api/predict'), 'http://172.31.31.153:8002/api/predict')
 
 
 if __name__ == '__main__':

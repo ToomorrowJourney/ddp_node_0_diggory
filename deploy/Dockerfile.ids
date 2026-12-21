@@ -1,0 +1,34 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+ENV OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir \
+        numpy \
+        pandas \
+        scikit-learn \
+        joblib \
+        redis \
+        paho-mqtt && \
+    pip install --no-cache-dir \
+        torch --index-url https://download.pytorch.org/whl/cpu
+
+COPY unsw /app/unsw
+COPY archive/distributed_training_starter /app/archive/distributed_training_starter
+
+EXPOSE 8001 8002
+
+CMD ["python", "-m", "archive.distributed_training_starter.web_demo", \
+     "--data", "/app/experiments/web_demo_s42/data.npz", \
+     "--checkpoint", "/app/archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified/best.pt", \
+     "--host", "0.0.0.0", \
+     "--port", "8001", \
+     "--ingest-host", "0.0.0.0", \
+     "--ingest-port", "8002", \
+     "--token-file", "/app/archive/distributed_training_starter/outputs/web_runtime/ingest.token"]

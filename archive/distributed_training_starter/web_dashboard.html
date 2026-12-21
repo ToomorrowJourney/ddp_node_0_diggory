@@ -1,160 +1,713 @@
 <!doctype html>
 <html lang="vi">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>UNSW-NB15 · Realtime Detection</title>
-<style>
-:root{color-scheme:dark;--bg:#090f1a;--panel:#111c2d;--line:#27374d;--muted:#9cacc3;--ink:#ecf3ff;--blue:#93baff;--green:#70dfb6;--red:#ff98a6;--amber:#ffd18b}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#152641 0,transparent 52%),var(--bg);color:var(--ink);font:14px/1.55 system-ui,sans-serif}main{max-width:1450px;margin:auto;padding:30px 28px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:23px}h1{font-size:30px;letter-spacing:-1px;margin:4px 0}h2{font-size:17px;margin:0 0 6px}p{margin:6px 0 15px}small,.muted,.hint{color:var(--muted)}.hint{font-size:12px}.eyebrow{font-size:10px;letter-spacing:2px;color:var(--blue);font-weight:800}.badge,.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--line);border-radius:25px;font-size:11px}.badge{color:var(--amber)}.badge.connected{color:var(--green)}.badge.disconnected{color:var(--red)}.dot{width:7px;height:7px;border-radius:50%;background:currentColor}.pipeline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 22px;padding:13px 17px;border:1px solid var(--line);background:#0d1726;border-radius:10px;font-size:12px}.arrow{color:#64768e}.spacer{flex:1}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:20px}.card strong{display:block;font-size:30px;line-height:1.3;margin:8px 0 3px;font-variant-numeric:tabular-nums}.card small{font-size:12px}.grid{display:grid;grid-template-columns:1.05fr 1fr;gap:18px}.lower{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-top:18px}.panel{min-width:0}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:13px}button,a.button{font:inherit;font-size:12px;padding:8px 12px;color:var(--ink);background:#23354e;border:1px solid #415775;border-radius:7px;text-decoration:none;cursor:pointer}button:hover,a.button:hover{background:#304969}button:focus-visible,a:focus-visible,summary:focus-visible,tr:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.result{padding:17px 20px;border-radius:9px;background:#0c1524;border-left:4px solid var(--line);margin:14px 0 17px}.result.attack{border-left-color:var(--red);background:#241c2c}.result.normal{border-left-color:var(--green);background:#122a2b}.result strong{display:block;font-size:34px;letter-spacing:-.6px;margin:4px 0}.attack-text{color:var(--red)}.normal-text{color:var(--green)}.result-meta{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.bars{display:grid;gap:9px}.bar-row{display:grid;grid-template-columns:108px 1fr 54px;gap:10px;align-items:center;font-size:11px}.track{height:6px;background:#28384e;border-radius:4px;overflow:hidden}.fill{height:100%;background:var(--blue);transition:width .25s}.warning{color:var(--amber);font-size:12px;margin-bottom:10px}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}.field{padding:10px;background:#0c1626;border:1px solid #27384f;border-radius:7px;overflow:hidden}.field small{display:block;font-size:10px}.field strong{display:block;overflow-wrap:anywhere;font-size:14px;font-weight:600;margin-top:4px}.json-view{font:11px/1.6 ui-monospace,monospace;white-space:pre-wrap;max-height:260px;overflow:auto;color:#c0d5f3}details{margin-top:15px}summary{cursor:pointer;color:var(--blue);font-size:12px}.table-wrap{overflow:auto;max-height:410px}table{width:100%;border-collapse:collapse;font-size:11px;white-space:nowrap}th,td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500;position:sticky;top:0;background:var(--panel)}tbody tr{cursor:pointer}tbody tr:hover{background:#21324c}.selected{background:#22334d}.alerts{display:grid;gap:10px}.alert-item{padding:12px;background:#261d2c;border:1px solid #60404c;border-radius:8px;cursor:pointer}.alert-item strong{display:block;color:var(--red);font-size:14px}.alert-item small{display:block;font-size:11px;margin-top:3px}.sensor{padding:12px 0;border-bottom:1px solid var(--line)}.sensor:last-child{border-bottom:0}.sensor-name{font-weight:600;font-size:12px}.status-line{font-size:11px;margin-top:5px;color:var(--muted)}.empty{padding:25px 0;color:var(--muted);font-size:12px}.error{color:#ffd3da;background:#482a36;border:1px solid #875062;padding:12px;border-radius:8px;white-space:pre-wrap;margin-bottom:16px}.class-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:13px}.class-item{border:1px solid var(--line);padding:10px;border-radius:7px;font-size:10px;color:var(--muted)}.class-item strong{display:block;font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums}.distribution{margin-top:18px}.flash{animation:arrive .75s ease-out}.new-row{animation:arrive 1s ease-out}@keyframes arrive{from{box-shadow:inset 0 0 0 1000px #5d8dc335}to{box-shadow:inset 0 0 0 1000px transparent}}footer{margin-top:19px;color:var(--muted);font-size:11px}[hidden]{display:none!important}@media(max-width:950px){.grid,.lower{grid-template-columns:1fr}.class-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}@media(max-width:600px){main{padding:20px 13px}header{align-items:start;flex-direction:column}h1{font-size:25px}.cards{grid-template-columns:repeat(2,1fr)}.card,.panel{padding:15px}.card strong{font-size:26px}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.class-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pipeline{gap:7px}.pipeline .spacer{display:none}.bar-row{grid-template-columns:105px 1fr 46px}.result strong{font-size:29px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>UNSW-NB15 · Realtime Detection</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #090f1a;
+            --panel: #111c2d;
+            --line: #27374d;
+            --muted: #9cacc3;
+            --ink: #ecf3ff;
+            --blue: #93baff;
+            --green: #70dfb6;
+            --red: #ff98a6;
+            --amber: #ffd18b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: radial-gradient(ellipse at top left, #152641 0, transparent 52%), var(--bg);
+            color: var(--ink);
+            font: 14px/1.55 system-ui, sans-serif;
+        }
+        main { max-width: 1450px; margin: auto; padding: 30px 28px; }
+        header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 23px; }
+        h1 { font-size: 30px; letter-spacing: -1px; margin: 4px 0; }
+        h2 { font-size: 17px; margin: 0 0 6px; }
+        p { margin: 6px 0 15px; }
+        small, .muted, .hint { color: var(--muted); }
+        .hint { font-size: 12px; }
+        .eyebrow { font-size: 10px; letter-spacing: 2px; color: var(--blue); font-weight: 800; }
+        .badge, .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 11px;
+            border: 1px solid var(--line);
+            border-radius: 25px;
+            font-size: 11px;
+        }
+        .badge { color: var(--amber); }
+        .badge.connected { color: var(--green); }
+        .badge.disconnected { color: var(--red); }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+        .pipeline {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin: 0 0 22px;
+            padding: 13px 17px;
+            border: 1px solid var(--line);
+            background: #0d1726;
+            border-radius: 10px;
+            font-size: 12px;
+        }
+        .arrow { color: #64768e; }
+        .spacer { flex: 1; }
+        .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+        .card, .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 13px;
+            padding: 20px;
+        }
+        .card strong {
+            display: block;
+            font-size: 30px;
+            line-height: 1.3;
+            margin: 8px 0 3px;
+            font-variant-numeric: tabular-nums;
+        }
+        .card small { font-size: 12px; }
+        .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; }
+        .lower { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; margin-top: 18px; }
+        .panel { min-width: 0; }
+        .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 13px; }
+        button, a.button {
+            font: inherit;
+            font-size: 12px;
+            padding: 8px 12px;
+            color: var(--ink);
+            background: #23354e;
+            border: 1px solid #415775;
+            border-radius: 7px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        button:hover, a.button:hover { background: #304969; }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        button:focus-visible, a:focus-visible, summary:focus-visible, tr:focus-visible {
+            outline: 2px solid var(--blue);
+            outline-offset: 2px;
+        }
+        .result {
+            padding: 17px 20px;
+            border-radius: 9px;
+            background: #0c1524;
+            border-left: 4px solid var(--line);
+            margin: 14px 0 17px;
+        }
+        .result.attack { border-left-color: var(--red); background: #241c2c; }
+        .result.normal { border-left-color: var(--green); background: #122a2b; }
+        .result strong { display: block; font-size: 34px; letter-spacing: -.6px; margin: 4px 0; }
+        .attack-text { color: var(--red); }
+        .normal-text { color: var(--green); }
+        .result-meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+        .bars { display: grid; gap: 9px; }
+        .bar-row {
+            display: grid;
+            grid-template-columns: 108px 1fr 54px;
+            gap: 10px;
+            align-items: center;
+            font-size: 11px;
+        }
+        .track { height: 6px; background: #28384e; border-radius: 4px; overflow: hidden; }
+        .fill { height: 100%; background: var(--blue); transition: width .25s; }
+        .warning { color: var(--amber); font-size: 12px; margin-bottom: 10px; }
+        .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 15px 0; }
+        .field {
+            padding: 10px;
+            background: #0c1626;
+            border: 1px solid #27384f;
+            border-radius: 7px;
+            overflow: hidden;
+        }
+        .field small { display: block; font-size: 10px; }
+        .field strong {
+            display: block;
+            overflow-wrap: anywhere;
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+        .json-view {
+            font: 11px/1.6 ui-monospace, monospace;
+            white-space: pre-wrap;
+            max-height: 260px;
+            overflow: auto;
+            color: #c0d5f3;
+        }
+        details { margin-top: 15px; }
+        summary { cursor: pointer; color: var(--blue); font-size: 12px; }
+        .table-wrap { overflow: auto; max-height: 410px; }
+        table { width: 100%; border-collapse: collapse; font-size: 11px; white-space: nowrap; }
+        th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+        th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
+        tbody tr { cursor: pointer; }
+        tbody tr:hover { background: #21324c; }
+        .selected { background: #22334d; }
+        .alerts { display: grid; gap: 10px; }
+        .alert-item {
+            padding: 12px;
+            background: #261d2c;
+            border: 1px solid #60404c;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .alert-item strong { display: block; color: var(--red); font-size: 14px; }
+        .alert-item small { display: block; font-size: 11px; margin-top: 3px; }
+        .sensor { padding: 12px 0; border-bottom: 1px solid var(--line); }
+        .sensor:last-child { border-bottom: 0; }
+        .sensor-name { font-weight: 600; font-size: 12px; }
+        .status-line { font-size: 11px; margin-top: 5px; color: var(--muted); }
+        .empty { padding: 25px 0; color: var(--muted); font-size: 12px; }
+        .error {
+            color: #ffd3da;
+            background: #482a36;
+            border: 1px solid #875062;
+            padding: 12px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            margin-bottom: 16px;
+        }
+        .class-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 13px;
+        }
+        .class-item {
+            border: 1px solid var(--line);
+            padding: 10px;
+            border-radius: 7px;
+            font-size: 10px;
+            color: var(--muted);
+        }
+        .class-item strong {
+            display: block;
+            font-size: 19px;
+            color: var(--ink);
+            font-variant-numeric: tabular-nums;
+        }
+        .distribution { margin-top: 18px; }
+        .import-panel { margin-top: 18px; }
+        .import-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+        input[type="file"] {
+            font: inherit;
+            font-size: 12px;
+            color: var(--ink);
+            background: #0c1626;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            padding: 6px 10px;
+        }
+        .import-summary {
+            margin-top: 14px;
+            padding: 14px;
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            background: #0c1524;
+        }
+        .import-stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; margin-bottom: 10px; }
+        .flash { animation: arrive .75s ease-out; }
+        .new-row { animation: arrive 1s ease-out; }
+        @keyframes arrive {
+            from { box-shadow: inset 0 0 0 1000px #5d8dc335; }
+            to { box-shadow: inset 0 0 0 1000px transparent; }
+        }
+        footer { margin-top: 19px; color: var(--muted); font-size: 11px; }
+        [hidden] { display: none !important; }
+        @media (max-width: 950px) {
+            .grid, .lower { grid-template-columns: 1fr; }
+            .class-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        }
+        @media (max-width: 600px) {
+            main { padding: 20px 13px; }
+            header { align-items: start; flex-direction: column; }
+            h1 { font-size: 25px; }
+            .cards { grid-template-columns: repeat(2, 1fr); }
+            .card, .panel { padding: 15px; }
+            .card strong { font-size: 26px; }
+            .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .pipeline { gap: 7px; }
+            .pipeline .spacer { display: none; }
+            .bar-row { grid-template-columns: 105px 1fr 46px; }
+            .result strong { font-size: 29px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+    </style>
 </head>
-<body><main>
-<header><div><div class="eyebrow">UNSW-NB15 / NETWORK DETECTION</div><h1>Giám sát dự đoán realtime</h1><div class="muted">Kết quả cập nhật ngay khi node 1 gửi flow mới.</div></div><span id="connection" class="badge" role="status"><span class="dot"></span><span id="connection-text">Đang kết nối…</span></span></header>
-<div class="pipeline"><span>Node 1 · Feature CSV</span><span class="arrow">→</span><span>Node 0 · Mô hình phân loại</span><span class="arrow">→</span><span>Laptop · Dashboard trực tiếp</span><span class="spacer"></span><span id="model-info" class="pill">Đang tải model…</span></div>
-<section class="cards" aria-label="Thống kê realtime"><div class="card"><small>Tổng flow đã xử lý</small><strong id="total">0</strong><small>Trong phiên server hiện tại</small></div><div class="card"><small>Dự đoán tấn công</small><strong id="attacks" class="attack-text">0</strong><small id="attack-ratio">0% tổng flow</small></div><div class="card"><small>Dự đoán Normal</small><strong id="normal" class="normal-text">0</strong><small>Phân loại từ checkpoint</small></div><div class="card"><small>Nhận flow gần nhất</small><strong id="last-received">—</strong><small id="last-clock">Đang chờ node 1</small></div></section>
-<div id="error" class="error" role="alert" hidden></div>
-<div class="grid"><section class="panel"><div class="toolbar"><div><h2>Kết quả dự đoán</h2><span id="selection" class="hint">Theo dõi flow mới nhất từ node 1</span></div><span class="spacer"></span><button id="follow" hidden>Theo dõi mới nhất</button></div>
-<div id="result" class="result" aria-live="polite"><small>ĐANG CHỜ INPUT</small><strong>Chưa có flow</strong><div class="hint">Khởi động monitor CSV trên node 1 để nhận kết quả.</div></div><div id="warnings" class="warning"></div><div id="probabilities" class="bars"></div><p class="hint" style="margin:17px 0 0">Model score là xác suất softmax. Lớp tấn công do checkpoint dự đoán từ feature, không lấy từ nhãn CSV.</p></section>
-<section class="panel"><h2>Input vừa nhận từ node 1</h2><p class="hint">Các thông số của flow đang xem, trước bước tiền xử lý.</p><div id="flow-source" class="pill">Chờ dữ liệu</div><div id="feature-summary" class="fields"></div><details><summary>Xem toàn bộ feature JSON</summary><pre id="received-input" class="json-view">Chưa nhận input.</pre></details><div style="border-top:1px solid var(--line);margin-top:18px;padding-top:15px"><h2 style="font-size:14px">Trạng thái monitor</h2><div id="sensors" class="hint">Chưa nhận heartbeat từ node 1.</div></div></section></div>
-<div class="lower"><section class="panel"><div class="toolbar"><div><h2>Dòng sự kiện trực tiếp</h2><span class="hint">100 flow gần nhất · Bấm một dòng để xem chi tiết</span></div><span class="spacer"></span><a class="button" href="/predictions.csv">Tải CSV</a></div><div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Sensor / Flow</th><th>Dự đoán</th><th>Score</th><th>Xử lý</th></tr></thead><tbody id="history"><tr><td colspan="5" class="muted">Đang chờ flow từ node 1.</td></tr></tbody></table></div></section>
-<section class="panel"><h2>Cảnh báo gần đây</h2><p class="hint">Các flow được model phân loại khác Normal trong 100 flow mới nhất.</p><div id="alerts" class="alerts"><div class="empty">Chưa có cảnh báo.</div></div></section></div>
-<section class="panel distribution"><h2>Phân bố lớp dự đoán</h2><span class="hint">Bộ đếm toàn bộ phiên hiện tại, cập nhật cùng kết quả model.</span><div id="class-distribution" class="class-grid"></div></section>
-<details class="panel" style="margin-top:18px"><summary>Thông tin luồng dữ liệu</summary><p class="hint">Node 1 phát lại feature từ CSV. Node 0 biến đổi input bằng preprocessor đã train và chạy checkpoint; kết quả được đẩy tới trình duyệt qua kết nối SSE. Dashboard tự nối lại khi tunnel gián đoạn. Lịch sử RAM giữ tối đa 1.000 flow và mất khi restart.</p><div class="toolbar"><a class="button" href="/api/schema" target="_blank" rel="noopener">Schema feature</a><a class="button" href="/test-predictions.csv">Dự đoán test tham khảo</a></div></details>
-<footer>CSV replay từ node 1 · Laptop chỉ xem kết quả · Giao diện realtime không tự bắt traffic hoặc tạo thêm flow.</footer>
-</main><script>
-'use strict';
-const $ = id => document.getElementById(id);
-let current = null, latest = null, selected = null, stream = null;
-let displayedId = '', lastFeedKey = '', serverOffset = 0, lastMessage = 0;
-let reconnectTimer = null, streamEpoch = '', classes = [];
-function node(tag, text, className) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; if (className) el.className = className; return el; }
-function status(message, state) { $('connection').className = 'badge ' + state; $('connection-text').textContent = message; }
-function clock(timestamp) { return new Date(timestamp).toLocaleTimeString('vi-VN'); }
-function age(seconds) { const n = Math.max(0, Math.floor(seconds)); return n < 60 ? `${n}s` : n < 3600 ? `${Math.floor(n/60)} phút` : `${Math.floor(n/3600)} giờ`; }
-function showError(message) { $('error').textContent = message; $('error').hidden = !message; }
-function renderResult(row) {
-  const changed = row.detection_id !== displayedId;
-  displayedId = row.detection_id;
-  const box = $('result'); box.replaceChildren(); box.className = 'result ' + (row.is_attack ? 'attack' : 'normal');
-  if (changed) { box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); }
-  box.append(node('small', row.is_attack ? 'MODEL DỰ ĐOÁN TẤN CÔNG' : 'MODEL DỰ ĐOÁN NORMAL'));
-  box.append(node('strong', row.predicted_class, row.is_attack ? 'attack-text' : 'normal-text'));
-  const meta = node('div', undefined, 'result-meta');
-  for (const text of [`Score ${(row.model_score*100).toFixed(2)}%`, `${row.duration_ms} ms`, clock(row.timestamp_utc)]) meta.append(node('span', text));
-  box.append(meta); $('warnings').textContent = row.warnings.join(' ');
-  $('flow-source').textContent = `${row.sensor_id} / ${row.flow_id || row.detection_id.slice(0,12)}`;
-  $('received-input').textContent = JSON.stringify(row.input,null,2);
-  $('feature-summary').replaceChildren();
-  for (const key of ['proto','service','state','dur','spkts','dpkts','sbytes','dbytes','rate']) {
-    if (!(key in row.input)) continue;
-    const card = node('div', undefined, 'field'); const value = row.input[key];
-    card.append(node('small', key), node('strong', typeof value === 'number' ? value.toLocaleString('vi-VN', {maximumFractionDigits:6}) : value));
-    $('feature-summary').append(card);
-  }
-  $('probabilities').replaceChildren();
-  for (const [name, probability] of Object.entries(row.probabilities).sort((a,b) => b[1]-a[1])) {
-    const line = node('div', undefined, 'bar-row'); const track = node('div', undefined, 'track');
-    const fill = node('div', undefined, 'fill'); fill.style.width = `${Math.min(100,Math.max(0,probability*100))}%`;
-    if (name === row.predicted_class) fill.style.background = row.is_attack ? 'var(--red)' : 'var(--green)';
-    track.append(fill); line.append(node('span',name),track,node('span',`${(probability*100).toFixed(1)}%`)); $('probabilities').append(line);
-  }
-  $('selection').textContent = selected ? 'Đang xem flow đã chọn trong lịch sử' : 'Theo dõi flow mới nhất từ node 1';
-  $('follow').hidden = !selected;
-}
-function selectFlow(row) { selected = latest && row.detection_id !== latest.detection_id ? row : null; renderResult(row); renderFeed(false); }
-function renderSensors() {
-  if (!current || !current.sensors.length) { $('sensors').textContent = 'Chưa nhận heartbeat từ node 1.'; return; }
-  $('sensors').replaceChildren();
-  const labels = {running:'Đang gửi CSV',completed:'Đã gửi xong',stopped:'Đã dừng',error:'Lỗi monitor'};
-  const now = Date.now()/1000 + serverOffset;
-  for (const sensor of current.sensors) {
-    const stale = sensor.status === 'running' && now - sensor.last_seen_unix > 30;
-    const line = node('div', undefined, 'sensor'); const title = node('div', undefined, 'sensor-name');
-    const badge = node('span', stale ? 'Mất heartbeat' : labels[sensor.status] || sensor.status, 'pill');
-    badge.style.color = stale || sensor.status === 'error' ? 'var(--red)' : 'var(--green)';
-    title.append(node('span',sensor.sensor_id + ' '),badge);
-    line.append(title,node('div',`${sensor.accepted} flow · ${sensor.attacks} dự đoán tấn công · ${age(now-sensor.last_seen_unix)} trước`,'status-line'));
-    if (sensor.error) line.append(node('div',sensor.error,'warning'));
-    $('sensors').append(line);
-  }
-}
-function renderFeed(isNew) {
-  if (!current) return;
-  $('history').replaceChildren(); $('alerts').replaceChildren();
-  if (!current.detections.length) {
-    const tr = node('tr'); const td = node('td','Đang chờ flow từ node 1.','muted'); td.colSpan = 5; tr.append(td); $('history').append(tr);
-  }
-  for (const [index,row] of current.detections.entries()) {
-    const tr = node('tr');
-    if (selected && row.detection_id === selected.detection_id) tr.classList.add('selected');
-    if (isNew && index === 0) tr.classList.add('new-row');
-    const source = node('td'); source.append(node('div',row.sensor_id),node('small',row.flow_id || row.detection_id.slice(0,12)));
-    tr.append(node('td',clock(row.timestamp_utc)),source,node('td',row.predicted_class,row.is_attack ? 'attack-text':'normal-text'),node('td',`${(row.model_score*100).toFixed(1)}%`),node('td',`${row.duration_ms} ms`));
-    tr.tabIndex = 0; tr.title = 'Xem input và xác suất của flow';
-    tr.onclick = () => selectFlow(row); tr.onkeydown = event => { if (event.key === 'Enter') selectFlow(row); };
-    $('history').append(tr);
-  }
-  for (const row of current.detections.filter(item => item.is_attack).slice(0,5)) {
-    const alert = node('div', undefined, 'alert-item'); alert.tabIndex = 0; alert.setAttribute('role','button');
-    alert.append(node('strong',row.predicted_class),node('small',`${row.sensor_id} · ${clock(row.timestamp_utc)} · ${(row.model_score*100).toFixed(1)}%`),node('small',row.flow_id || row.detection_id.slice(0,12)));
-    alert.onclick = () => selectFlow(row); alert.onkeydown = event => { if (event.key === 'Enter') selectFlow(row); };
-    $('alerts').append(alert);
-  }
-  if (!$('alerts').children.length) $('alerts').append(node('div','Chưa có cảnh báo trong các flow gần nhất.','empty'));
-}
-function renderAges() {
-  if (latest) {
-    $('last-received').textContent = age(Date.now()/1000 + serverOffset - Date.parse(latest.timestamp_utc)/1000);
-    $('last-clock').textContent = `${latest.sensor_id} · ${clock(latest.timestamp_utc)}`;
-  } else { $('last-received').textContent = '—'; $('last-clock').textContent = 'Đang chờ node 1'; }
-  renderSensors();
-}
-function applySnapshot(data) {
-  if (!data || !Array.isArray(data.detections) || !Array.isArray(data.sensors)) throw new Error('Dữ liệu realtime không hợp lệ.');
-  if (streamEpoch !== data.stream_id) { selected = null; displayedId = ''; lastFeedKey = ''; streamEpoch = data.stream_id; }
-  current = data; latest = data.detections[0] || null;
-  serverOffset = data.server_time - Date.now()/1000;
-  $('total').textContent = data.total.toLocaleString('vi-VN'); $('attacks').textContent = data.attacks.toLocaleString('vi-VN'); $('normal').textContent = data.normal.toLocaleString('vi-VN');
-  $('attack-ratio').textContent = `${data.total ? (data.attacks/data.total*100).toFixed(1) : 0}% tổng flow`;
-  if (selected) renderResult(selected);
-  else if (latest && latest.detection_id !== displayedId) renderResult(latest);
-  else if (!latest) {
-    selected = null; displayedId = ''; $('follow').hidden = true; $('result').className = 'result'; $('result').replaceChildren(node('small','ĐANG CHỜ INPUT'),node('strong','Chưa có flow'),node('div','Khởi động monitor CSV trên node 1 để nhận kết quả.','hint'));
-    $('flow-source').textContent = 'Chờ dữ liệu'; $('received-input').textContent = 'Chưa nhận input.'; $('feature-summary').replaceChildren(); $('probabilities').replaceChildren(); $('warnings').textContent = '';
-  }
-  const feedKey = `${data.stream_id}:${data.total}:${latest ? latest.detection_id : ''}`;
-  if (feedKey !== lastFeedKey) { renderFeed(Boolean(lastFeedKey)); lastFeedKey = feedKey; }
-  $('class-distribution').replaceChildren();
-  for (const name of classes) { const card = node('div',undefined,'class-item'); card.append(node('span',name),node('strong',(data.class_totals[name] || 0).toLocaleString('vi-VN'))); $('class-distribution').append(card); }
-  renderAges(); showError('');
-}
-function connectStream() {
-  if (stream) stream.close();
-  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-  status('Đang kết nối luồng trực tiếp…',''); lastMessage = Date.now();
-  stream = new EventSource('/api/stream');
-  stream.addEventListener('snapshot', event => {
-    try { applySnapshot(JSON.parse(event.data)); lastMessage = Date.now(); status('LIVE · Đang nhận từ node 0','connected'); }
-    catch(error) { showError(error.message); status('Dữ liệu không hợp lệ','disconnected'); }
-  });
-  stream.addEventListener('heartbeat', event => {
-    const data = JSON.parse(event.data); serverOffset = data.server_time - Date.now()/1000; lastMessage = Date.now(); status('LIVE · Đang nhận từ node 0','connected'); renderAges();
-  });
-  stream.onerror = () => { status('Mất kết nối · Đang tự nối lại…','disconnected'); };
-}
-$('follow').onclick = () => { selected = null; if (latest) renderResult(latest); renderFeed(false); };
-async function init() {
-  try {
-    const response = await fetch('/api/schema', {signal:AbortSignal.timeout(10000),cache:'no-store'});
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const schema = await response.json(); classes = schema.classes;
-    $('model-info').textContent = `Checkpoint E${schema.checkpoint_epoch} · ${schema.input_dim} đặc trưng`;
-    connectStream();
-    setInterval(() => {
-      renderAges();
-      if (stream && Date.now()-lastMessage > 16000) { stream.close(); stream = null; status('Luồng gián đoạn · Đang nối lại…','disconnected'); if (!reconnectTimer) reconnectTimer = setTimeout(connectStream,1500); }
-    },1000);
-  } catch(error) { showError('Không tải được cấu hình: '+error.message+'. Kiểm tra web/tunnel rồi tải lại trang.'); status('Chưa kết nối được node 0','disconnected'); }
-}
-window.addEventListener('beforeunload', () => { if (stream) stream.close(); });
-init();
-</script></body></html>
+<body>
+<main>
+    <header>
+        <div>
+            <div class="eyebrow">UNSW-NB15 / NETWORK DETECTION</div>
+            <h1>Giám sát dự đoán realtime</h1>
+            <div class="muted">Kết quả cập nhật ngay khi node 1 gửi flow mới.</div>
+        </div>
+        <span id="connection" class="badge" role="status"><span class="dot"></span><span id="connection-text">Đang kết nối…</span></span>
+    </header>
+    <div class="pipeline">
+        <span>Node 1 · Feature CSV / MQTT</span>
+        <span class="arrow">→</span>
+        <span>Node 0/1 · Cụm phân loại MLP</span>
+        <span class="arrow">→</span>
+        <span>Laptop · Dashboard trực tiếp</span>
+        <span class="spacer"></span>
+        <span id="replica-info" class="pill">Replica: —</span>
+        <span id="model-info" class="pill">Đang tải model…</span>
+    </div>
+    <section class="cards" aria-label="Thống kê realtime">
+        <div class="card"><small>Tổng flow đã xử lý</small><strong id="total">0</strong><small>Trong phiên server hiện tại</small></div>
+        <div class="card"><small>Dự đoán tấn công</small><strong id="attacks" class="attack-text">0</strong><small id="attack-ratio">0% tổng flow</small></div>
+        <div class="card"><small>Dự đoán Normal</small><strong id="normal" class="normal-text">0</strong><small>Phân loại từ checkpoint</small></div>
+        <div class="card"><small>Nhận flow gần nhất</small><strong id="last-received">—</strong><small id="last-clock">Đang chờ node 1</small></div>
+    </section>
+    <div id="error" class="error" role="alert" hidden></div>
+    <div class="grid">
+        <section class="panel">
+            <div class="toolbar">
+                <div>
+                    <h2>Kết quả dự đoán</h2>
+                    <span id="selection" class="hint">Theo dõi flow mới nhất từ node 1</span>
+                </div>
+                <span class="spacer"></span>
+                <button id="follow" hidden>Theo dõi mới nhất</button>
+            </div>
+            <div id="result" class="result" aria-live="polite">
+                <small>ĐANG CHỜ INPUT</small>
+                <strong>Chưa có flow</strong>
+                <div class="hint">Khởi động monitor CSV trên node 1 để nhận kết quả.</div>
+            </div>
+            <div id="warnings" class="warning"></div>
+            <div id="probabilities" class="bars"></div>
+            <p class="hint" style="margin:17px 0 0">Model score là xác suất softmax. Lớp tấn công do checkpoint dự đoán từ feature, không lấy từ nhãn CSV.</p>
+        </section>
+        <section class="panel">
+            <h2>Input vừa nhận từ node 1</h2>
+            <p class="hint">Các thông số của flow đang xem, trước bước tiền xử lý.</p>
+            <div id="flow-source" class="pill">Chờ dữ liệu</div>
+            <div id="feature-summary" class="fields"></div>
+            <details>
+                <summary>Xem toàn bộ feature JSON</summary>
+                <pre id="received-input" class="json-view">Chưa nhận input.</pre>
+            </details>
+            <div style="border-top:1px solid var(--line);margin-top:18px;padding-top:15px">
+                <h2 style="font-size:14px">Trạng thái monitor</h2>
+                <div id="sensors" class="hint">Chưa nhận heartbeat từ node 1.</div>
+            </div>
+        </section>
+    </div>
+    <section class="panel import-panel" aria-label="Import New Dataset">
+        <h2>Import New Dataset (.csv)</h2>
+        <span class="hint">Tải lên file CSV chứa đủ 42 đặc trưng UNSW-NB15 (tối đa 5 MB / 5.000 dòng) để tiền xử lý và phân loại hàng loạt.</span>
+        <div class="import-controls">
+            <input id="import-file" type="file" accept=".csv,text/csv">
+            <button id="import-btn" type="button">Upload &amp; Phân tích</button>
+            <span id="import-status" class="hint">Chưa chọn file CSV.</span>
+        </div>
+        <div id="import-summary" class="import-summary" hidden></div>
+    </section>
+    <div class="lower">
+        <section class="panel">
+            <div class="toolbar">
+                <div>
+                    <h2>Dòng sự kiện trực tiếp</h2>
+                    <span class="hint">100 flow gần nhất · Bấm một dòng để xem chi tiết</span>
+                </div>
+                <span class="spacer"></span>
+                <a class="button" href="/predictions.csv">Tải CSV</a>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Thời gian</th><th>Sensor / Flow</th><th>Dự đoán</th><th>Score</th><th>Xử lý</th></tr>
+                    </thead>
+                    <tbody id="history">
+                        <tr><td colspan="5" class="muted">Đang chờ flow từ node 1.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="panel">
+            <h2>Cảnh báo gần đây</h2>
+            <p class="hint">Các flow được model phân loại khác Normal trong 100 flow mới nhất.</p>
+            <div id="alerts" class="alerts"><div class="empty">Chưa có cảnh báo.</div></div>
+        </section>
+    </div>
+    <section class="panel distribution">
+        <h2>Phân bố lớp dự đoán</h2>
+        <span class="hint">Bộ đếm toàn bộ phiên hiện tại, cập nhật cùng kết quả model.</span>
+        <div id="class-distribution" class="class-grid"></div>
+    </section>
+    <details class="panel" style="margin-top:18px">
+        <summary>Thông tin luồng dữ liệu</summary>
+        <p class="hint">Node 1 phát lại feature từ CSV (HTTP hoặc MQTT). Cụm Node 0/1 biến đổi input bằng preprocessor đã train và chạy checkpoint; kết quả được đồng bộ qua Redis (khi bật) và đẩy tới trình duyệt qua SSE. Dashboard tự nối lại khi tunnel gián đoạn.</p>
+        <div class="toolbar">
+            <a class="button" href="/api/schema" target="_blank" rel="noopener">Schema feature</a>
+            <a class="button" href="/test-predictions.csv">Dự đoán test tham khảo</a>
+        </div>
+    </details>
+    <footer>CSV replay từ node 1 · Laptop chỉ xem kết quả · Giao diện realtime không tự bắt traffic hoặc tạo thêm flow.</footer>
+</main>
+<script>
+    'use strict';
+    const $ = id => document.getElementById(id);
+    let current = null, latest = null, selected = null, stream = null;
+    let displayedId = '', lastFeedKey = '', serverOffset = 0, lastMessage = 0;
+    let reconnectTimer = null, streamEpoch = '', classes = [];
+
+    function node(tag, text, className) {
+        const el = document.createElement(tag);
+        if (text !== undefined) el.textContent = text;
+        if (className) el.className = className;
+        return el;
+    }
+    function status(message, state) {
+        $('connection').className = 'badge ' + state;
+        $('connection-text').textContent = message;
+    }
+    function setReplica(servedBy) {
+        if (servedBy) {
+            $('replica-info').textContent = 'Replica: ' + servedBy;
+        }
+    }
+    function clock(timestamp) {
+        return new Date(timestamp).toLocaleTimeString('vi-VN');
+    }
+    function age(seconds) {
+        const n = Math.max(0, Math.floor(seconds));
+        return n < 60 ? `${n}s` : n < 3600 ? `${Math.floor(n / 60)} phút` : `${Math.floor(n / 3600)} giờ`;
+    }
+    function showError(message) {
+        $('error').textContent = message;
+        $('error').hidden = !message;
+    }
+
+    function renderResult(row) {
+        const changed = row.detection_id !== displayedId;
+        displayedId = row.detection_id;
+        const box = $('result');
+        box.replaceChildren();
+        box.className = 'result ' + (row.is_attack ? 'attack' : 'normal');
+        if (changed) {
+            box.classList.remove('flash');
+            void box.offsetWidth;
+            box.classList.add('flash');
+        }
+        box.append(node('small', row.is_attack ? 'MODEL DỰ ĐOÁN TẤN CÔNG' : 'MODEL DỰ ĐOÁN NORMAL'));
+        box.append(node('strong', row.predicted_class, row.is_attack ? 'attack-text' : 'normal-text'));
+        const meta = node('div', undefined, 'result-meta');
+        const metaItems = [
+            `Score ${(row.model_score * 100).toFixed(2)}%`,
+            `${row.duration_ms} ms`,
+            clock(row.timestamp_utc),
+        ];
+        if (row.served_by) metaItems.push(`Replica: ${row.served_by}`);
+        for (const text of metaItems) meta.append(node('span', text));
+        box.append(meta);
+        $('warnings').textContent = row.warnings.join(' ');
+        $('flow-source').textContent = `${row.sensor_id} / ${row.flow_id || row.detection_id.slice(0, 12)}`;
+        $('received-input').textContent = JSON.stringify(row.input, null, 2);
+        $('feature-summary').replaceChildren();
+        for (const key of ['proto', 'service', 'state', 'dur', 'spkts', 'dpkts', 'sbytes', 'dbytes', 'rate']) {
+            if (!(key in row.input)) continue;
+            const card = node('div', undefined, 'field');
+            const value = row.input[key];
+            card.append(
+                node('small', key),
+                node('strong', typeof value === 'number' ? value.toLocaleString('vi-VN', { maximumFractionDigits: 6 }) : value)
+            );
+            $('feature-summary').append(card);
+        }
+        $('probabilities').replaceChildren();
+        for (const [name, probability] of Object.entries(row.probabilities).sort((a, b) => b[1] - a[1])) {
+            const line = node('div', undefined, 'bar-row');
+            const track = node('div', undefined, 'track');
+            const fill = node('div', undefined, 'fill');
+            fill.style.width = `${Math.min(100, Math.max(0, probability * 100))}%`;
+            if (name === row.predicted_class) {
+                fill.style.background = row.is_attack ? 'var(--red)' : 'var(--green)';
+            }
+            track.append(fill);
+            line.append(node('span', name), track, node('span', `${(probability * 100).toFixed(1)}%`));
+            $('probabilities').append(line);
+        }
+        $('selection').textContent = selected ? 'Đang xem flow đã chọn trong lịch sử' : 'Theo dõi flow mới nhất từ node 1';
+        $('follow').hidden = !selected;
+    }
+
+    function selectFlow(row) {
+        selected = latest && row.detection_id !== latest.detection_id ? row : null;
+        renderResult(row);
+        renderFeed(false);
+    }
+
+    function renderSensors() {
+        if (!current || !current.sensors.length) {
+            $('sensors').textContent = 'Chưa nhận heartbeat từ node 1.';
+            return;
+        }
+        $('sensors').replaceChildren();
+        const labels = { running: 'Đang gửi CSV', completed: 'Đã gửi xong', stopped: 'Đã dừng', error: 'Lỗi monitor' };
+        const now = Date.now() / 1000 + serverOffset;
+        for (const sensor of current.sensors) {
+            const stale = sensor.status === 'running' && now - sensor.last_seen_unix > 30;
+            const line = node('div', undefined, 'sensor');
+            const title = node('div', undefined, 'sensor-name');
+            const badge = node('span', stale ? 'Mất heartbeat' : labels[sensor.status] || sensor.status, 'pill');
+            badge.style.color = stale || sensor.status === 'error' ? 'var(--red)' : 'var(--green)';
+            title.append(node('span', sensor.sensor_id + ' '), badge);
+            line.append(
+                title,
+                node('div', `${sensor.accepted} flow · ${sensor.attacks} dự đoán tấn công · ${age(now - sensor.last_seen_unix)} trước`, 'status-line')
+            );
+            if (sensor.error) line.append(node('div', sensor.error, 'warning'));
+            $('sensors').append(line);
+        }
+    }
+
+    function renderFeed(isNew) {
+        if (!current) return;
+        $('history').replaceChildren();
+        $('alerts').replaceChildren();
+        if (!current.detections.length) {
+            const tr = node('tr');
+            const td = node('td', 'Đang chờ flow từ node 1.', 'muted');
+            td.colSpan = 5;
+            tr.append(td);
+            $('history').append(tr);
+        }
+        for (const [index, row] of current.detections.entries()) {
+            const tr = node('tr');
+            if (selected && row.detection_id === selected.detection_id) tr.classList.add('selected');
+            if (isNew && index === 0) tr.classList.add('new-row');
+            const source = node('td');
+            source.append(node('div', row.sensor_id), node('small', row.flow_id || row.detection_id.slice(0, 12)));
+            tr.append(
+                node('td', clock(row.timestamp_utc)),
+                source,
+                node('td', row.predicted_class, row.is_attack ? 'attack-text' : 'normal-text'),
+                node('td', `${(row.model_score * 100).toFixed(1)}%`),
+                node('td', `${row.duration_ms} ms`)
+            );
+            tr.tabIndex = 0;
+            tr.title = 'Xem input và xác suất của flow';
+            tr.onclick = () => selectFlow(row);
+            tr.onkeydown = event => { if (event.key === 'Enter') selectFlow(row); };
+            $('history').append(tr);
+        }
+        for (const row of current.detections.filter(item => item.is_attack).slice(0, 5)) {
+            const alert = node('div', undefined, 'alert-item');
+            alert.tabIndex = 0;
+            alert.setAttribute('role', 'button');
+            alert.append(
+                node('strong', row.predicted_class),
+                node('small', `${row.sensor_id} · ${clock(row.timestamp_utc)} · ${(row.model_score * 100).toFixed(1)}%`),
+                node('small', row.flow_id || row.detection_id.slice(0, 12))
+            );
+            alert.onclick = () => selectFlow(row);
+            alert.onkeydown = event => { if (event.key === 'Enter') selectFlow(row); };
+            $('alerts').append(alert);
+        }
+        if (!$('alerts').children.length) {
+            $('alerts').append(node('div', 'Chưa có cảnh báo trong các flow gần nhất.', 'empty'));
+        }
+    }
+
+    function renderAges() {
+        if (latest) {
+            $('last-received').textContent = age(Date.now() / 1000 + serverOffset - Date.parse(latest.timestamp_utc) / 1000);
+            $('last-clock').textContent = `${latest.sensor_id} · ${clock(latest.timestamp_utc)}`;
+        } else {
+            $('last-received').textContent = '—';
+            $('last-clock').textContent = 'Đang chờ node 1';
+        }
+        renderSensors();
+    }
+
+    function applySnapshot(data) {
+        if (!data || !Array.isArray(data.detections) || !Array.isArray(data.sensors)) {
+            throw new Error('Dữ liệu realtime không hợp lệ.');
+        }
+        if (streamEpoch !== data.stream_id) {
+            selected = null;
+            displayedId = '';
+            lastFeedKey = '';
+            streamEpoch = data.stream_id;
+        }
+        current = data;
+        latest = data.detections[0] || null;
+        serverOffset = data.server_time - Date.now() / 1000;
+        if (data.served_by) setReplica(data.served_by);
+        $('total').textContent = data.total.toLocaleString('vi-VN');
+        $('attacks').textContent = data.attacks.toLocaleString('vi-VN');
+        $('normal').textContent = data.normal.toLocaleString('vi-VN');
+        $('attack-ratio').textContent = `${data.total ? (data.attacks / data.total * 100).toFixed(1) : 0}% tổng flow`;
+        if (selected) {
+            renderResult(selected);
+        } else if (latest && latest.detection_id !== displayedId) {
+            renderResult(latest);
+        } else if (!latest) {
+            selected = null;
+            displayedId = '';
+            $('follow').hidden = true;
+            $('result').className = 'result';
+            $('result').replaceChildren(
+                node('small', 'ĐANG CHỜ INPUT'),
+                node('strong', 'Chưa có flow'),
+                node('div', 'Khởi động monitor CSV trên node 1 để nhận kết quả.', 'hint')
+            );
+            $('flow-source').textContent = 'Chờ dữ liệu';
+            $('received-input').textContent = 'Chưa nhận input.';
+            $('feature-summary').replaceChildren();
+            $('probabilities').replaceChildren();
+            $('warnings').textContent = '';
+        }
+        const feedKey = `${data.stream_id}:${data.total}:${latest ? latest.detection_id : ''}`;
+        if (feedKey !== lastFeedKey) {
+            renderFeed(Boolean(lastFeedKey));
+            lastFeedKey = feedKey;
+        }
+        $('class-distribution').replaceChildren();
+        for (const name of classes) {
+            const card = node('div', undefined, 'class-item');
+            card.append(node('span', name), node('strong', (data.class_totals[name] || 0).toLocaleString('vi-VN')));
+            $('class-distribution').append(card);
+        }
+        renderAges();
+        showError('');
+    }
+
+    function renderImportSummary(payload) {
+        const box = $('import-summary');
+        box.replaceChildren();
+        box.hidden = false;
+        const stats = node('div', undefined, 'import-stats');
+        stats.append(
+            node('span', `Đã phân tích: ${payload.rows_processed} dòng`, 'pill'),
+            node('span', `Tấn công: ${payload.attack_rows}`, 'pill attack-text'),
+            node('span', `Normal: ${payload.normal_rows}`, 'pill normal-text'),
+            node('span', `Replica: ${payload.served_by || '—'}`, 'pill'),
+            node('span', `Thời gian: ${payload.elapsed_ms} ms`, 'pill')
+        );
+        box.append(stats);
+        const grid = node('div', undefined, 'class-grid');
+        for (const [name, count] of Object.entries(payload.class_counts || {})) {
+            const item = node('div', undefined, 'class-item');
+            item.append(node('span', name), node('strong', Number(count).toLocaleString('vi-VN')));
+            grid.append(item);
+        }
+        box.append(grid);
+        if (payload.served_by) setReplica(payload.served_by);
+    }
+
+    async function handleDatasetImport() {
+        const input = $('import-file');
+        const file = input && input.files && input.files[0];
+        if (!file) {
+            $('import-status').textContent = 'Vui lòng chọn một file .csv trước khi tải lên.';
+            return;
+        }
+        const button = $('import-btn');
+        button.disabled = true;
+        $('import-status').textContent = `Đang tải lên và phân tích ${file.name}…`;
+        try {
+            const form = new FormData();
+            form.append('file', file, file.name);
+            const response = await fetch('/api/dataset/import', { method: 'POST', body: form });
+            const servedBy = response.headers && response.headers.get && response.headers.get('X-Served-By');
+            if (servedBy) setReplica(servedBy);
+            const payload = await response.json();
+            if (!response.ok) {
+                $('import-status').textContent = `Lỗi (${response.status}): ${payload.error || 'Không thể import CSV.'}`;
+                return;
+            }
+            $('import-status').textContent = `Hoàn tất phân loại ${payload.rows_processed} dòng trên ${payload.served_by}.`;
+            renderImportSummary(payload);
+        } catch (error) {
+            $('import-status').textContent = 'Lỗi kết nối khi import CSV: ' + error.message;
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    function connectStream() {
+        if (stream) stream.close();
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+        }
+        status('Đang kết nối luồng trực tiếp…', '');
+        lastMessage = Date.now();
+        stream = new EventSource('/api/stream');
+        stream.addEventListener('snapshot', event => {
+            try {
+                applySnapshot(JSON.parse(event.data));
+                lastMessage = Date.now();
+                status('LIVE · Đang nhận từ node 0', 'connected');
+            } catch (error) {
+                showError(error.message);
+                status('Dữ liệu không hợp lệ', 'disconnected');
+            }
+        });
+        stream.addEventListener('heartbeat', event => {
+            const data = JSON.parse(event.data);
+            serverOffset = data.server_time - Date.now() / 1000;
+            if (data.served_by) setReplica(data.served_by);
+            lastMessage = Date.now();
+            status('LIVE · Đang nhận từ node 0', 'connected');
+            renderAges();
+        });
+        stream.onerror = () => {
+            status('Mất kết nối · Đang tự nối lại…', 'disconnected');
+        };
+    }
+
+    $('follow').onclick = () => {
+        selected = null;
+        if (latest) renderResult(latest);
+        renderFeed(false);
+    };
+    if ($('import-btn')) {
+        $('import-btn').onclick = () => { handleDatasetImport(); };
+    }
+
+    async function init() {
+        try {
+            const response = await fetch('/api/schema', { signal: AbortSignal.timeout(10000), cache: 'no-store' });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const headerReplica = response.headers && response.headers.get && response.headers.get('X-Served-By');
+            const schema = await response.json();
+            classes = schema.classes;
+            setReplica(headerReplica || schema.served_by || '');
+            $('model-info').textContent = `Checkpoint E${schema.checkpoint_epoch} · ${schema.input_dim} đặc trưng`;
+            connectStream();
+            setInterval(() => {
+                renderAges();
+                if (stream && Date.now() - lastMessage > 16000) {
+                    stream.close();
+                    stream = null;
+                    status('Luồng gián đoạn · Đang nối lại…', 'disconnected');
+                    if (!reconnectTimer) reconnectTimer = setTimeout(connectStream, 1500);
+                }
+            }, 1000);
+        } catch (error) {
+            showError('Không tải được cấu hình: ' + error.message + '. Kiểm tra web/tunnel rồi tải lại trang.');
+            status('Chưa kết nối được node 0', 'disconnected');
+        }
+    }
+
+    window.addEventListener('beforeunload', () => { if (stream) stream.close(); });
+    init();
+</script>
+</body>
+</html>

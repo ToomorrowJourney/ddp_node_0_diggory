@@ -1,0 +1,235 @@
+{
+  "checkpoint": "archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified/best.pt",
+  "checkpoint_epoch": 8,
+  "data": "experiments/web_demo_s42/data.npz",
+  "test_ids_sha": "0c09a92e3a3b31ef",
+  "test_samples": 82332,
+  "test_seconds": 0.4216014969997559,
+  "accuracy": 0.7142301899625905,
+  "macro_f1": 0.45758866722298286,
+  "rare_macro_f1": 0.1411590320649227,
+  "per_class": {
+    "Normal": {
+      "train_support": 44800,
+      "support": 37000,
+      "precision": 0.9894580181074042,
+      "recall": 0.6468648648648648,
+      "f1": 0.7822974717678014,
+      "false_negatives": 13066,
+      "false_positives": 255,
+      "most_common_wrong_prediction": "Fuzzers"
+    },
+    "Analysis": {
+      "train_support": 1600,
+      "support": 677,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "false_negatives": 677,
+      "false_positives": 1168,
+      "most_common_wrong_prediction": "DoS"
+    },
+    "Backdoor": {
+      "train_support": 1397,
+      "support": 583,
+      "precision": 0.21052631578947367,
+      "recall": 0.0411663807890223,
+      "f1": 0.06886657101865136,
+      "false_negatives": 559,
+      "false_positives": 90,
+      "most_common_wrong_prediction": "DoS"
+    },
+    "DoS": {
+      "train_support": 9811,
+      "support": 4089,
+      "precision": 0.3271349862258953,
+      "recall": 0.5808266079726094,
+      "f1": 0.4185390783328928,
+      "false_negatives": 1714,
+      "false_positives": 4885,
+      "most_common_wrong_prediction": "Exploits"
+    },
+    "Exploits": {
+      "train_support": 26714,
+      "support": 11132,
+      "precision": 0.6454584221748401,
+      "recall": 0.6798418972332015,
+      "f1": 0.6622041387758674,
+      "false_negatives": 3564,
+      "false_positives": 4157,
+      "most_common_wrong_prediction": "DoS"
+    },
+    "Fuzzers": {
+      "train_support": 14548,
+      "support": 6062,
+      "precision": 0.24803405237717335,
+      "recall": 0.5671395579016826,
+      "f1": 0.3451287456708327,
+      "false_negatives": 2624,
+      "false_positives": 10423,
+      "most_common_wrong_prediction": "DoS"
+    },
+    "Generic": {
+      "train_support": 32000,
+      "support": 18871,
+      "precision": 0.9997798690220682,
+      "recall": 0.962694080864819,
+      "f1": 0.9808865612007991,
+      "false_negatives": 704,
+      "false_positives": 4,
+      "most_common_wrong_prediction": "Exploits"
+    },
+    "Reconnaissance": {
+      "train_support": 8393,
+      "support": 3496,
+      "precision": 0.7963012597158938,
+      "recall": 0.8498283752860412,
+      "f1": 0.8221945482219455,
+      "false_negatives": 525,
+      "false_positives": 760,
+      "most_common_wrong_prediction": "DoS"
+    },
+    "Shellcode": {
+      "train_support": 906,
+      "support": 378,
+      "precision": 0.15252621544327932,
+      "recall": 0.8465608465608465,
+      "f1": 0.25848142164781907,
+      "false_negatives": 58,
+      "false_positives": 1778,
+      "most_common_wrong_prediction": "Fuzzers"
+    },
+    "Worms": {
+      "train_support": 104,
+      "support": 44,
+      "precision": 0.4666666666666667,
+      "recall": 0.1590909090909091,
+      "f1": 0.23728813559322035,
+      "false_negatives": 37,
+      "false_positives": 8,
+      "most_common_wrong_prediction": "Exploits"
+    }
+  },
+  "confusion_matrix": [
+    [
+      23934,
+      1134,
+      1,
+      21,
+      1092,
+      9967,
+      0,
+      147,
+      703,
+      1
+    ],
+    [
+      0,
+      0,
+      0,
+      539,
+      138,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      24,
+      455,
+      90,
+      2,
+      0,
+      2,
+      9,
+      0
+    ],
+    [
+      2,
+      5,
+      10,
+      2375,
+      1498,
+      76,
+      0,
+      36,
+      86,
+      1
+    ],
+    [
+      31,
+      29,
+      64,
+      2462,
+      7568,
+      205,
+      3,
+      478,
+      289,
+      3
+    ],
+    [
+      219,
+      0,
+      4,
+      1080,
+      694,
+      3438,
+      0,
+      70,
+      557,
+      0
+    ],
+    [
+      0,
+      0,
+      6,
+      99,
+      445,
+      123,
+      18167,
+      5,
+      23,
+      3
+    ],
+    [
+      1,
+      0,
+      4,
+      229,
+      164,
+      19,
+      1,
+      2971,
+      107,
+      0
+    ],
+    [
+      1,
+      0,
+      1,
+      0,
+      8,
+      27,
+      0,
+      21,
+      320,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      28,
+      4,
+      0,
+      1,
+      4,
+      7
+    ]
+  ]
+}

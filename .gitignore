@@ -22,8 +22,8 @@ __pycache__/
 *.pkl
 *.pickle
 *.ckpt
-!experiments/**/*.npz
-!experiments/**/*.joblib
+!experiments/web_demo_s42/data.npz
+!experiments/web_demo_s42/preprocess.joblib
 
 # Generated training logs and run stdout (results.json/csv, per_class.csv, PNGs stay tracked)
 *.stdout
@@ -33,6 +33,14 @@ dataset/*.csv
 
 claude.md
 *.token
+ingest.token
+
+# Cloud-Native runtime uploads, load test outputs, and multiseed heavy scratch runs
+imported_datasets/
+archive/distributed_training_starter/outputs/web_runtime/imported_datasets/
+deploy/loadtest_results/
+experiments/ddp_multiseed_s*/
+archive/distributed_training_starter/outputs/multiseed_*/
 
 # Kaggle / notebook scratch output
 /kaggle_working/

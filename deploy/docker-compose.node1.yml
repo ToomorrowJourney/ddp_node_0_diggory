@@ -1,0 +1,45 @@
+services:
+    ids-api-1a:
+        build:
+            context: ..
+            dockerfile: deploy/Dockerfile.ids
+        image: unsw-ids-api:latest
+        container_name: ids-api-1a
+        ports:
+            - "8101:8001"
+            - "8201:8002"
+        environment:
+            INSTANCE_ID: "node1-a"
+            REDIS_URL: "redis://172.31.31.153:6379/0"
+            ALLOW_WEB_IMPORT: "1"
+            OMP_NUM_THREADS: "1"
+            MKL_NUM_THREADS: "1"
+            OPENBLAS_NUM_THREADS: "1"
+            PYTHONUNBUFFERED: "1"
+        volumes:
+            - ../experiments/web_demo_s42:/app/experiments/web_demo_s42:ro
+            - ../archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified:/app/archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified:ro
+            - ../archive/distributed_training_starter/outputs/web_runtime:/app/archive/distributed_training_starter/outputs/web_runtime
+        restart: unless-stopped
+
+    ids-api-1b:
+        image: unsw-ids-api:latest
+        container_name: ids-api-1b
+        ports:
+            - "8102:8001"
+            - "8202:8002"
+        environment:
+            INSTANCE_ID: "node1-b"
+            REDIS_URL: "redis://172.31.31.153:6379/0"
+            ALLOW_WEB_IMPORT: "1"
+            OMP_NUM_THREADS: "1"
+            MKL_NUM_THREADS: "1"
+            OPENBLAS_NUM_THREADS: "1"
+            PYTHONUNBUFFERED: "1"
+        volumes:
+            - ../experiments/web_demo_s42:/app/experiments/web_demo_s42:ro
+            - ../archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified:/app/archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified:ro
+            - ../archive/distributed_training_starter/outputs/web_runtime:/app/archive/distributed_training_starter/outputs/web_runtime
+        depends_on:
+            - ids-api-1a
+        restart: unless-stopped

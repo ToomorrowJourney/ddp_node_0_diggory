@@ -1,0 +1,94 @@
+services:
+    redis:
+        image: redis:7-alpine
+        container_name: ids-redis
+        command: ["redis-server", "--protected-mode", "no", "--save", "", "--appendonly", "no"]
+        ports:
+            - "6379:6379"
+        restart: unless-stopped
+
+    mosquitto:
+        image: eclipse-mosquitto:2
+        container_name: ids-mosquitto
+        ports:
+            - "1883:1883"
+        volumes:
+            - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+        restart: unless-stopped
+
+    ids-api-0a:
+        build:
+            context: ..
+            dockerfile: deploy/Dockerfile.ids
+        image: unsw-ids-api:latest
+        container_name: ids-api-0a
+        ports:
+            - "8101:8001"
+            - "8201:8002"
+        environment:
+            INSTANCE_ID: "node0-a"
+            REDIS_URL: "redis://172.31.31.153:6379/0"
+            ALLOW_WEB_IMPORT: "1"
+            OMP_NUM_THREADS: "1"
+            MKL_NUM_THREADS: "1"
+            OPENBLAS_NUM_THREADS: "1"
+            PYTHONUNBUFFERED: "1"
+        volumes:
+            - ../experiments/web_demo_s42:/app/experiments/web_demo_s42:ro
+            - ../archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified:/app/archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified:ro
+            - ../archive/distributed_training_starter/outputs/web_runtime:/app/archive/distributed_training_starter/outputs/web_runtime
+        depends_on:
+            - redis
+        restart: unless-stopped
+
+    ids-api-0b:
+        image: unsw-ids-api:latest
+        container_name: ids-api-0b
+        ports:
+            - "8102:8001"
+            - "8202:8002"
+        environment:
+            INSTANCE_ID: "node0-b"
+            REDIS_URL: "redis://172.31.31.153:6379/0"
+            ALLOW_WEB_IMPORT: "1"
+            OMP_NUM_THREADS: "1"
+            MKL_NUM_THREADS: "1"
+            OPENBLAS_NUM_THREADS: "1"
+            PYTHONUNBUFFERED: "1"
+        volumes:
+            - ../experiments/web_demo_s42:/app/experiments/web_demo_s42:ro
+            - ../archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified:/app/archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified:ro
+            - ../archive/distributed_training_starter/outputs/web_runtime:/app/archive/distributed_training_starter/outputs/web_runtime
+        depends_on:
+            - redis
+            - ids-api-0a
+        restart: unless-stopped
+
+    nginx-lb:
+        image: nginx:1.27-alpine
+        container_name: nginx-lb
+        network_mode: host
+        volumes:
+            - ./nginx.active.conf:/etc/nginx/nginx.conf:ro
+        depends_on:
+            - ids-api-0a
+            - ids-api-0b
+        restart: unless-stopped
+
+    mqtt-bridge:
+        image: unsw-ids-api:latest
+        container_name: ids-mqtt-bridge
+        command: ["python", "-m", "archive.distributed_training_starter.mqtt_bridge"]
+        environment:
+            MQTT_HOST: "172.31.31.153"
+            MQTT_PORT: "1883"
+            MQTT_TOPIC: "ids/flows"
+            INGEST_TARGET_URL: "http://172.31.31.153:8002/api/predict"
+            INGEST_TOKEN_FILE: "/app/archive/distributed_training_starter/outputs/web_runtime/ingest.token"
+            PYTHONUNBUFFERED: "1"
+        volumes:
+            - ../archive/distributed_training_starter/outputs/web_runtime:/app/archive/distributed_training_starter/outputs/web_runtime:ro
+        depends_on:
+            - mosquitto
+            - nginx-lb
+        restart: unless-stopped
