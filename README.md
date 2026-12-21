@@ -24,6 +24,7 @@ Hệ thống gồm **4 thành phần chính** dùng chung bộ tiền xử lý, 
 - [9. Hệ thống phát hiện Realtime & Web Dashboard](#9-hệ-thống-phát-hiện-realtime--web-dashboard)
 - [10. Kiểm thử (Testing)](#10-kiểm-thử-testing)
 - [11. Quy tắc so sánh & Giới hạn hiện tại](#11-quy-tắc-so-sánh--giới-hạn-hiện-tại)
+- [12. Kiến trúc Cloud-Native, MQTT & Kiểm thử tải lớn (`deploy/`)](#12-kiến-trúc-cloud-native-mqtt--kiểm-thử-tải-lớn-deploy)
 
 ---
 
@@ -37,6 +38,8 @@ Hệ thống gồm **4 thành phần chính** dùng chung bộ tiền xử lý, 
 | [archive/distributed_training_starter/DDP_BENCHMARK.log](archive/distributed_training_starter/DDP_BENCHMARK.log) | Nhật ký benchmark trên split CSV chính thức (`official_seed42`: `r1_a0.25`, `r2_a0.25`, `r2_a0.5`, `r2_a0.75`). |
 | [archive/distributed_training_starter/command.md](archive/distributed_training_starter/command.md) | Sổ tay thao tác SSH, cài môi trường không cần `sudo`, đồng bộ `rsync`/`scp` và chạy DDP / bộ so sánh trên 2 node. |
 | [archive/distributed_training_starter/web.md](archive/distributed_training_starter/web.md) | Hướng dẫn từng bước chạy Web Dashboard realtime (Node 0 API/Model, Node 1 Monitor CSV, Laptop SSH tunnel & trình duyệt). |
+| [docs/REPORT_CLOUD_NATIVE_EXTENSION.tex](docs/REPORT_CLOUD_NATIVE_EXTENSION.tex) | Chương mở rộng báo cáo LaTeX (DDP 3-seed 1–4 vCPU, Cloud-Native/MQTT/Load Test 100–500u, Test Web Demo, Capacity Planning 1.000–5.000 users & danh sách thay 4 `[TODO]`). |
+| [docs/PRESENTATION_OUTLINE.md](docs/PRESENTATION_OUTLINE.md) | Dàn ý 14 slide thuyết trình, kịch bản Live Demo 4 bước và 10 câu hỏi phản biện dựa trên số liệu thực đo. |
 
 ---
 
@@ -588,4 +591,54 @@ node tests/web_dashboard_smoke.js
    - Chọn siêu tham số và số round hoàn toàn trên validation; báo cáo test theo từng lớp (`per_class.csv`), so với mốc `torch_mlp` (trần centralized là XGBoost E8).
 2. **Không so sánh chéo hai bộ chia dữ liệu:** Kết quả trên bộ CSV chính thức (194 đặc trưng, 8.541 vector trùng giữa train/test, phân phối Normal lệch) không được so sánh trực tiếp với bộ raw re-split (208 đặc trưng, 0 vector trùng).
 3. **Runner Flower hiện tại:** `unsw/federated.py` chạy mô phỏng các client tuần tự trong 1 tiến trình trên CPU (sử dụng API `flwr.server.strategy` của Flower 1.x; không hỗ trợ `--device cuda` hay triển khai đa máy qua mạng). `communication_bytes` ước lượng tổng dung lượng mảng tham số chưa nén gửi/nhận.
-4. **Phạm vi Web Demo:** `node_monitor.py` thực hiện **CSV feature replay** để kiểm thử và trình diễn pipeline suy luận realtime End-to-End, không phải bộ bắt gói tin mạng trực tiếp (`pcap`/NIC sniffing). Lịch sử dự đoán lưu trong RAM (tối đa 1.000 flow) và mất khi khởi động lại server Node 0.
+4. **Phạm vi Web Demo:** `node_monitor.py` thực hiện **CSV feature replay** (qua HTTP hoặc MQTT) để kiểm thử và trình diễn pipeline suy luận realtime End-to-End, không phải bộ bắt gói tin mạng trực tiếp (`pcap`/NIC sniffing). Ở chế độ chạy cục bộ mặc định (không đặt `REDIS_URL`), lịch sử lưu trên RAM (tối đa 1.000 flow); ở chế độ cụm Cloud-Native (`deploy/`), toàn bộ trạng thái dùng chung và sự kiện SSE được chuyển sang Redis.
+
+---
+
+## 12. Kiến trúc Cloud-Native, MQTT & Kiểm thử tải lớn (`deploy/`)
+
+Thư mục `deploy/` đóng gói phiên bản mở rộng Cloud-Native của hệ thống phát hiện xâm nhập trên **2 máy ảo AWS EC2 `m7i-flex.large`** (`ddp-node-0`: `172.31.31.153`, `ddp-node-1`: `172.31.27.44`) mà vẫn giữ 100% tương thích ngược với chế độ chạy đơn máy và bộ kiểm thử cũ (`42 passed` trên `pytest tests -v` + `node tests/web_dashboard_smoke.js`).
+
+### 12.1. Thành phần triển khai (8 container trên 2 nút)
+
+- **Node 0 (`deploy/docker-compose.node0.yml` — 6 container):**
+    - `ids-redis` (`redis:7-alpine`, `:6379`): lưu trạng thái chia sẻ (`ids:detections`, `ids:counts`, `ids:sensors`, `ids:dedup`) và kênh Pub/Sub `ids:events` đồng bộ SSE tới mọi replica.
+    - `ids-mosquitto` (`eclipse-mosquitto:2`, `:1883`) + `ids-mqtt-bridge` (`archive/distributed_training_starter/mqtt_bridge.py`): nhận bản tin JSON từ cảm biến (`node_monitor.py --transport mqtt --mqtt-host 172.31.31.153`) trên topic `ids/flows` và chuyển tiếp `POST /api/predict` (kèm Bearer token) sang Nginx LB.
+    - `nginx-lb` (`nginx:1.27-alpine`, `:8001` Web/SSE/Import & `:8002` Ingest): cân bằng tải `least_conn`, tắt buffering cho `GET /api/stream`, chuyển nóng giữa 1 replica và 4 replica bằng `bash deploy/switch_nginx.sh <single|cluster>`.
+    - `ids-api-0a`, `ids-api-0b` (`deploy/Dockerfile.ids`, PyTorch CPU-only, `OMP_NUM_THREADS=1`): 2 replica stateless gắn header `X-Served-By: node0-a/b`, hỗ trợ `POST /api/dataset/import` (suy luận batch CSV tối đa 5 MB / 5.000 dòng, bật trên `:8001` trong cụm Docker qua `ALLOW_WEB_IMPORT=1` mà không lộ Bearer token).
+- **Node 1 (`deploy/docker-compose.node1.yml` — 2 container):** `ids-api-1a`, `ids-api-1b` (`X-Served-By: node1-a/b`) kết nối về cùng Redis trên Node 0.
+
+### 12.2. Lệnh vận hành nhanh
+
+```bash
+# 1) Khởi chạy cụm 2 node (chế độ cluster 4 replicas)
+bash deploy/switch_nginx.sh cluster
+docker compose -f deploy/docker-compose.node0.yml up -d --build   # Trên Node 0
+docker compose -f deploy/docker-compose.node1.yml up -d --build   # Trên Node 1
+
+# 2) Gửi luồng cảm biến qua MQTT Broker (trên Node 1 hoặc máy trong VPC)
+python3 archive/distributed_training_starter/node_monitor.py \
+    --transport mqtt --mqtt-host 172.31.31.153 --mqtt-port 1883 --mqtt-topic ids/flows \
+    --csv archive/distributed_training_starter/outputs/web_runtime/monitor_demo.csv \
+    --sensor-id ddp-node-1 --interval 1 --loop
+
+# 3) Chạy kiểm thử tải Locust 100/300/500 users (70% predict / 20% detections / 10% schema)
+bash deploy/run_loadtest.sh single    # Sau khi switch_nginx.sh single trên Node 0
+bash deploy/run_loadtest.sh cluster   # Sau khi switch_nginx.sh cluster trên Node 0
+
+# 4) Chạy đo DDP 3-seed scaling (seeds 42/43/44, 1–4 vCPU) & vẽ lại biểu đồ
+bash archive/distributed_training_starter/run_multiseed_scaling.sh
+.venv-ddp/bin/python deploy/plot_results.py
+```
+
+### 12.3. Tóm tắt kết quả thực đo
+
+- **Load Test Locust (`SINGLE` 1 replica vs `CLUSTER` 4 replicas trên 2 EC2, tổng 82.772 requests, 0,00% lỗi):**
+    - `100 users`: `146,41 → 276,69 RPS` (**1,89×**), p95 `860 → 410 ms` (**-52,3%**).
+    - `300 users`: `141,72 → 274,74 RPS` (**1,94×**), p95 `2.900 → 1.800 ms` (**-37,9%**).
+    - `500 users`: `139,38 → 271,21 RPS` (**1,95×**, hiệu suất 97,5% theo số nút EC2), p95 `5.100 → 3.100 ms` (**-39,2%**).
+    - Biểu đồ so sánh: [deploy/loadtest_results/loadtest_single_vs_cluster.png](deploy/loadtest_results/loadtest_single_vs_cluster.png).
+- **DDP 3-seed scaling (`seeds 42, 43, 44`, `α=0.25`, `batch=256`, `8 epochs`, 1–4 vCPU):**
+    - Thời gian ổn định quanh `28,36 ± 0,26 s` (`r1_t1`, 1 vCPU) đến `28,51 ± 0,56 s` (`r2_t2`, 4 vCPU, speedup **`1,00 ± 0,01×`**), Val Macro-F1 tương đương (`0,5720 ± 0,0083` vs `0,5702 ± 0,0039`). Kết quả làm nổi bật đối lập giữa **communication-bound DDP (1,00×)** và **stateless horizontal serving (1,95×)** trên cùng phần cứng.
+    - Bảng & biểu đồ: [multiseed_scaling_summary.csv](archive/distributed_training_starter/outputs/multiseed_scaling_summary.csv) · [ddp_multiseed_scaling.png](archive/distributed_training_starter/figures/ddp_multiseed_scaling.png).
+- **Chấm test chính thức checkpoint Web Demo (`cmp_suite01_r2_stratified/best.pt`, 82.332 mẫu, `eval_checkpoint.py`):** Accuracy **`71,42%`**, Macro-F1 **`0,4576`**, Rare Macro-F1 **`0,1412`** (`0,42 s` trên CPU; chi tiết tại [heldout_test.json](archive/distributed_training_starter/outputs/cmp_suite01_r2_stratified/heldout_test.json)).

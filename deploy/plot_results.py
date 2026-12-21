@@ -53,20 +53,25 @@ def plot_loadtest(loadtest_dir, output_path):
     colors = {"single": "#64748b", "cluster": "#2563eb"}
     labels = {"single": "Single (1 replica · Node 0)", "cluster": "Cluster (4 replicas · 2 nodes)"}
 
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.8), dpi=150)
+    fig, axes = plt.subplots(1, 3, figsize=(15, 5.2), dpi=150)
     metrics = [
         ("rps", "Throughput (Requests/s)", "RPS", "{:.1f}"),
         ("p95_ms", "p95 Latency (ms)", "ms", "{:.0f}"),
         ("failure_rate_pct", "Failure Rate (%)", "%", "{:.2f}%"),
     ]
 
-    for ax, (key, title, ylabel, fmt) in zip(axes, metrics):
+    legend_handles = []
+    for ax_idx, (ax, (key, title, ylabel, fmt)) in enumerate(zip(axes, metrics)):
+        max_val = 0.0
         for offset_idx, mode in enumerate(("single", "cluster")):
             if mode not in series:
                 continue
             vals = [item[key] if item is not None else 0.0 for item in series[mode]]
+            max_val = max(max_val, max(vals, default=0.0))
             offset = -width / 2 if offset_idx == 0 else width / 2
             bars = ax.bar(x + offset, vals, width, label=labels[mode], color=colors[mode])
+            if ax_idx == 0:
+                legend_handles.append(bars)
             for bar, item in zip(bars, series[mode]):
                 if item is None:
                     continue
@@ -74,22 +79,39 @@ def plot_loadtest(loadtest_dir, output_path):
                 ax.annotate(
                     fmt.format(height),
                     xy=(bar.get_x() + bar.get_width() / 2, height),
-                    xytext=(0, 3),
+                    xytext=(0, 4),
                     textcoords="offset points",
                     ha="center",
                     va="bottom",
-                    fontsize=8,
+                    fontsize=8.5,
                 )
         ax.set_title(title, fontweight="bold")
         ax.set_xticks(x, [f"{u} users" for u in users_list])
         ax.set_ylabel(ylabel)
+        if key == "failure_rate_pct" and max_val == 0.0:
+            ax.set_ylim(0, 5.0)
+        elif max_val > 0:
+            ax.set_ylim(0, max_val * 1.18)
         ax.grid(axis="y", linestyle="--", alpha=0.35)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
 
-    axes[0].legend(loc="upper left", frameon=False, fontsize=8.5)
-    fig.suptitle("UNSW-NB15 IDS Load Test: Single vs 2-Node Cluster", fontsize=13, fontweight="bold")
-    fig.tight_layout()
+    fig.suptitle(
+        "UNSW-NB15 IDS Load Test: Single vs 2-Node Cluster",
+        fontsize=13,
+        fontweight="bold",
+        y=0.98,
+    )
+    if legend_handles:
+        fig.legend(
+            handles=legend_handles,
+            loc="upper center",
+            bbox_to_anchor=(0.5, 0.92),
+            ncol=2,
+            frameon=False,
+            fontsize=9.5,
+        )
+    fig.tight_layout(rect=(0, 0, 1, 0.86))
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, facecolor="white")
@@ -131,19 +153,21 @@ def plot_ddp_scaling(summary_csv, output_path):
     rare_mean = [float(r["rare_macro_f1_mean"]) for r in ordered]
     rare_std = [float(r["rare_macro_f1_std"]) for r in ordered]
 
-    fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.8), dpi=150)
+    fig, axes = plt.subplots(1, 3, figsize=(15.5, 5.0), dpi=150)
 
     bars0 = axes[0].bar(x, wall_mean, yerr=wall_std, capsize=4, color=colors)
-    for bar, spd in zip(bars0, speed_mean):
+    max_wall = max((m + s for m, s in zip(wall_mean, wall_std)), default=1.0)
+    axes[0].set_ylim(0, max_wall * 1.24)
+    for bar, err, spd in zip(bars0, wall_std, speed_mean):
         h = bar.get_height()
         axes[0].annotate(
             f"{h:.1f}s\n({spd:.2f}x)",
-            xy=(bar.get_x() + bar.get_width() / 2, h),
+            xy=(bar.get_x() + bar.get_width() / 2, h + err),
             xytext=(0, 4),
             textcoords="offset points",
             ha="center",
             va="bottom",
-            fontsize=8,
+            fontsize=8.5,
         )
     axes[0].set_title("Training Wall Time & Speedup vs r1_t1", fontweight="bold")
     axes[0].set_xticks(x, configs)
@@ -151,16 +175,18 @@ def plot_ddp_scaling(summary_csv, output_path):
     axes[0].grid(axis="y", linestyle="--", alpha=0.35)
 
     bars1 = axes[1].bar(x, rps_mean, yerr=rps_std, capsize=4, color=colors)
-    for bar in bars1:
+    max_rps = max((m + s for m, s in zip(rps_mean, rps_std)), default=1.0)
+    axes[1].set_ylim(0, max_rps * 1.20)
+    for bar, err in zip(bars1, rps_std):
         h = bar.get_height()
         axes[1].annotate(
             f"{h:,.0f}",
-            xy=(bar.get_x() + bar.get_width() / 2, h),
+            xy=(bar.get_x() + bar.get_width() / 2, h + err),
             xytext=(0, 4),
             textcoords="offset points",
             ha="center",
             va="bottom",
-            fontsize=8,
+            fontsize=8.5,
         )
     axes[1].set_title("Median Training Throughput (rows/s)", fontweight="bold")
     axes[1].set_xticks(x, configs)
@@ -172,7 +198,7 @@ def plot_ddp_scaling(summary_csv, output_path):
     axes[2].bar(x + width / 2, rare_mean, width, yerr=rare_std, capsize=4, label="Rare Macro-F1", color="#0ea5e9")
     axes[2].set_title("Validation Quality (3-Seed Mean ± Std)", fontweight="bold")
     axes[2].set_xticks(x, configs)
-    axes[2].set_ylim(0, 0.75)
+    axes[2].set_ylim(0, 0.78)
     axes[2].set_ylabel("F1 Score")
     axes[2].legend(loc="upper right", frameon=False, fontsize=8.5)
     axes[2].grid(axis="y", linestyle="--", alpha=0.35)

@@ -38,7 +38,8 @@ ingest.token
 # Cloud-Native runtime uploads, load test outputs, and multiseed heavy scratch runs
 imported_datasets/
 archive/distributed_training_starter/outputs/web_runtime/imported_datasets/
-deploy/loadtest_results/
+deploy/loadtest_results/*
+!deploy/loadtest_results/loadtest_single_vs_cluster.png
 experiments/ddp_multiseed_s*/
 archive/distributed_training_starter/outputs/multiseed_*/
 
